@@ -38,8 +38,26 @@ export async function fetchModelFile(url: string): Promise<ArrayBuffer> {
   const cached = await cache?.match(url)
   if (cached) return cached.arrayBuffer()
   const model = await download(url)
-  await cache?.put(url, new Response(model.slice(0))).catch(() => undefined)
+  if (cache) {
+    await cache.put(url, new Response(model.slice(0))).catch(() => undefined)
+    await forgetOlderVersions(cache, url)
+  }
   return model
+}
+
+/** A new version of a model (another ?v= on the same path) makes the previous ones useless: tens of MB each. */
+async function forgetOlderVersions(cache: Cache, url: string): Promise<void> {
+  try {
+    const current = new URL(url, location.href)
+    for (const request of await cache.keys()) {
+      const stored = new URL(request.url)
+      if (stored.origin === current.origin && stored.pathname === current.pathname && stored.search !== current.search) {
+        await cache.delete(request)
+      }
+    }
+  } catch {
+    // Only tidying: the model is already stored.
+  }
 }
 
 /** Without an overall limit, as a slow connection may need minutes: it only gives up when bytes stop arriving. */

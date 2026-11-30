@@ -20,7 +20,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from .common import data_dir
-from .segment import SEG_CLASSES, SPLITS, decode_rle, images_with_masks, seg_dir
+from .segment import SEG_CLASSES, SPLITS, seg_class, decode_rle, images_with_masks, seg_dir
 from .sources.fashionpedia import allowed_license_ids
 from .taxonomy import load_source_mappings
 
@@ -54,7 +54,7 @@ def main() -> None:
     annotations_file, images_zip = SPLITS["val"]
     annotations = json.loads((downloads / annotations_file).read_text(encoding="utf-8"))
     mapping = load_source_mappings()["fashionpedia"]["categories"]
-    category_classes = {name: SEG_CLASSES.index(entry["category"]) for name, entry in mapping.items()}
+    category_classes = {name: seg_class(entry["category"]) for name, entry in mapping.items()}
     unseen_by_segmentation = set(json.loads((seg_dir(root) / "val-images.json").read_text(encoding="utf-8")))
     seen_by_classifier = set()
     with (root / "manifest.jsonl").open(encoding="utf-8") as manifest:

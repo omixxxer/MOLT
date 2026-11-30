@@ -24,6 +24,12 @@ from .features import INPUT_SIZE, preprocess
 from .taxonomy import load_source_mappings
 
 SEG_CLASSES = ["background", "top", "bottom", "one-piece", "outerwear", "footwear", "accessory"]
+
+
+def seg_class(category: str) -> int:
+    """The segmentation class of a taxonomy category. The head predates the Joyería category (taxonomy v6): jewellery
+    is an accessory to it."""
+    return SEG_CLASSES.index("accessory" if category == "jewellery" else category)
 GRID = INPUT_SIZE // 14  # 16 × 16 patches
 PATCH_DIM = 384
 SPLITS = {
@@ -142,7 +148,7 @@ def embed(limit: int | None, batch_size: int) -> None:
     root = data_dir()
     downloads = root / "downloads" / "fashionpedia"
     mapping = load_source_mappings()["fashionpedia"]["categories"]
-    category_classes = {name: SEG_CLASSES.index(entry["category"]) for name, entry in mapping.items()}
+    category_classes = {name: seg_class(entry["category"]) for name, entry in mapping.items()}
     backbone = load_backbone()
     output = seg_dir(root)
     output.mkdir(parents=True, exist_ok=True)
