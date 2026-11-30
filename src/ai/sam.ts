@@ -6,11 +6,12 @@ import type { Prompt } from './segmentation'
 // SlimSAM: the photo is encoded once (1024 px, a few seconds on a laptop) and each garment is then outlined from a
 // few points in a few tens of milliseconds.
 //
-// Memory: the encoder grows its WebAssembly runtime to ~1.6 GB, and WebAssembly memory never shrinks. In the
-// runtime shared with the classifier (ONNX Runtime's proxy worker) that stayed in the page for good (measured
-// 18-11-2026: 157 MB without cut-outs, 1,680 MB from the first one on). So SlimSAM gets a worker and runtime of
-// its own (sam.worker.ts), ended SAM_IDLE_MS after the last cut-out. Where workers cannot start (tests, an old
-// browser), it runs in the shared runtime as before.
+// Memory: as exported, the encoder grew its WebAssembly runtime to ~1.7 GB (its 4 global attention layers hold
+// [12, 4096, 4096] float32 tensors, 768 MB each). The app's encoder.onnx works them out one head at a time
+// (scripts/sam-attention-by-head.py: same weights and output), which leaves ~330 MB (29-11-2026). WebAssembly
+// memory never shrinks, so SlimSAM still gets a worker and runtime of its own (sam.worker.ts), ended SAM_IDLE_MS
+// after the last cut-out. Where workers cannot start (tests, an old browser), it runs in the runtime shared with
+// the classifier.
 
 const BASE = '/models/sam/'
 const SIZE = 1024
@@ -37,7 +38,7 @@ let users = 0
 let idleTimer: ReturnType<typeof setTimeout> | undefined
 
 async function modelFiles() {
-  const [encoder, decoder] = await Promise.all(['encoder', 'decoder'].map((name) => fetchModelFile(`${BASE}${name}.onnx?v=slimsam-77-q`)))
+  const [encoder, decoder] = await Promise.all(['encoder', 'decoder'].map((name) => fetchModelFile(`${BASE}${name}.onnx?v=${name === 'encoder' ? 'slimsam-77-q-by-head' : 'slimsam-77-q'}`)))
   return { encoder: encoder!, decoder: decoder! }
 }
 

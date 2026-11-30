@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Molt · WebAssembly frente a WebGPU</title>
+    <style>
+      body { font: 14px/1.5 system-ui, sans-serif; margin: 1.5rem; }
+      table { border-collapse: collapse; margin: .5rem 0; }
+      th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: right; }
+      th:first-child, td:first-child { text-align: left; }
+      pre { background: #f3f3ee; padding: 1rem; overflow: auto; max-height: 50vh; }
+    </style>
+  </head>
+  <body>
+    <h1>WebAssembly frente a WebGPU</h1>
+    <p>
+      Ejecuta cada modelo de la app (clasificador, lector de texto y SlimSAM) con los dos motores de ONNX Runtime, con
+      la misma entrada, y compara el tiempo de carga, la primera pasada, la mediana de las siguientes y cuánto se parecen
+      los resultados. Para medir con varios hilos, como en producción: <code>MOLT_BENCH=1 npm run build</code> y
+      <code>npm run preview</code>. Opciones: <code>?auto</code>, <code>&amp;runs=5</code>,
+      <code>&amp;only=sam-encoder,classifier</code>, <code>&amp;ep=wasm</code> o <code>&amp;ep=webgpu</code>.
+    </p>
+    <p id="status">Sin ejecutar.</p>
+    <p><button id="start" type="button">Medir</button> <a id="download" hidden>Descargar resultados (JSON)</a></p>
+    <div id="output"></div>
+    <pre id="log"></pre>
+    <script type="module" src="./webgpuBench.ts"></script>
+  </body>
+</html>

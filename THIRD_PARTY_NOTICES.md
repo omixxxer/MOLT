@@ -9,7 +9,7 @@ Molt es software propietario (ver [LICENSE](LICENSE)). Los componentes de esta l
 | DINOv2 ViT-S/14 (Meta) | `public/models/vesta/model_quantized.onnx` (backbone, pesos sin modificar, cuantizados a int8) | Apache-2.0 | [facebook/dinov2-small](https://huggingface.co/facebook/dinov2-small) |
 | PaddleOCR PP-OCRv5 mobile, detector (PaddlePaddle) | `public/models/ocr/det.onnx` | Apache-2.0 | [PaddlePaddle/PP-OCRv5_mobile_det_onnx](https://huggingface.co/PaddlePaddle/PP-OCRv5_mobile_det_onnx) |
 | PaddleOCR PP-OCRv5 mobile, reconocedor latino (PaddlePaddle) | `public/models/ocr/rec.onnx` | Apache-2.0 | [PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx](https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec_onnx) |
-| SlimSAM-77-uniform (poda de Segment Anything, Meta) | `public/models/sam/encoder.onnx`, `decoder.onnx` | Apache-2.0 | [Xenova/slimsam-77-uniform](https://huggingface.co/Xenova/slimsam-77-uniform) |
+| SlimSAM-77-uniform (poda de Segment Anything, Meta); el codificador, modificado por Molt (atención cabeza a cabeza, ver su `NOTICE.md`) | `public/models/sam/encoder.onnx`, `decoder.onnx` | Apache-2.0 | [Xenova/slimsam-77-uniform](https://huggingface.co/Xenova/slimsam-77-uniform) |
 
 Las cabezas de clasificación y de segmentación que acompañan a DINOv2 en `model_quantized.onnx` son de Molt. Cada carpeta de modelos tiene además su `NOTICE.md`.
 
