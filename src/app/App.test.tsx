@@ -130,7 +130,7 @@ describe('wardrobe flow', () => {
     const nameInput = screen.getByPlaceholderText('p. ej. Camiseta azul · Marca')
     await waitFor(() => expect(nameInput).toHaveValue('Prenda deportiva gris'))
     expect(analyzeGarmentImage).toHaveBeenCalledTimes(1)
-    expect(screen.getByText(/60 % de confianza \(no calibrada\)/)).toBeInTheDocument()
+    expect(screen.getByText('No está seguro: revísalo')).toBeInTheDocument()
     // Use is suggested from the type and stops following it once the user changes it.
     expect(screen.getByRole('checkbox', { name: 'Deportivo' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Formal' })).not.toBeChecked()
@@ -558,8 +558,6 @@ describe('wardrobe flow', () => {
     document.dispatchEvent(paste)
     expect(paste.defaultPrevented).toBe(true)
 
-    const mark = await screen.findByRole('checkbox', { name: /De una tienda o de internet/ })
-    expect(mark).toBeChecked()
     await waitFor(() => expect(screen.getByPlaceholderText('p. ej. Camiseta azul · Marca')).toHaveValue('Camisa blanca'))
     await user.click(screen.getByRole('button', { name: /guardar prenda/i }))
     await waitFor(async () => expect(await database.garments.count()).toBe(1))

@@ -91,6 +91,7 @@ export default function GarmentForm({ garment, stored, onSave, onCancel, submitL
   const [levels, setLevels] = useState<DressLevel[]>(garment?.dressLevels ?? [])
   // Photos from a shop or the internet (pasted, dragged from a web page, shared): ticked on its own when they come that
   // way, and never used to train the model (datasetExport.ts). The user can change it.
+  // Photos pasted, dragged from a page or shared to Molt are a shop's: kept out of the training export, unasked.
   const [webPhoto, setWebPhoto] = useState(Boolean(garment?.webPhoto))
   const [nameManuallyEdited, setNameManuallyEdited] = useState(Boolean(garment?.name))
   const [photos, setPhotos] = useState<Blob[]>(() => stored ? [stored.image, ...(stored.additionalImages ?? [])] : [])
@@ -98,6 +99,8 @@ export default function GarmentForm({ garment, stored, onSave, onCancel, submitL
   // The main photo without its background, shown and saved unless the user prefers the original.
   const [cutout, setCutout] = useState<Blob | undefined>(stored?.cutout)
   const [cuttingOut, setCuttingOut] = useState(false)
+  /** The current main photo's cut-out has finished, whatever its result (for the crop hint). */
+  const [cutoutTried, setCutoutTried] = useState(false)
   const [useCutout, setUseCutout] = useState(true)
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -272,6 +275,7 @@ export default function GarmentForm({ garment, stored, onSave, onCancel, submitL
     // A cut-out still running belongs to the photos being replaced: it will never report back (its request is no
     // longer current), so its «Quitando el fondo» would stay on if this analysis fails or finds no garment.
     setCuttingOut(false)
+    setCutoutTried(false)
     if (!imagesToAnalyze.length) {
       analysisRequestId.current += 1
       setAnalyzing(false)
@@ -354,7 +358,10 @@ export default function GarmentForm({ garment, stored, onSave, onCancel, submitL
     } catch (error) {
       console.warn('No se pudo quitar el fondo de la foto:', error)
     } finally {
-      if (requestId === analysisRequestId.current) setCuttingOut(false)
+      if (requestId === analysisRequestId.current) {
+        setCuttingOut(false)
+        setCutoutTried(true)
+      }
     }
   }
 
@@ -554,13 +561,8 @@ export default function GarmentForm({ garment, stored, onSave, onCancel, submitL
             cuttingOut={cuttingOut}
             canToggleCutout={Boolean(cutout)}
             onToggleCutout={() => setUseCutout((current) => !current)}
+            cutoutTried={cutoutTried}
           />
-          {hasPhotos && (
-            <label className="web-photo">
-              <input type="checkbox" checked={webPhoto} onChange={(event) => setWebPhoto(event.target.checked)} disabled={saving} />
-              <span>De una tienda o de internet <small>No se usa para entrenar el modelo de Molt.</small></span>
-            </label>
-          )}
           {severalGarments && onSwitchToBatch && (
             <p className="moved-label" role="status">
               <span>¿Son varias prendas? Estas fotos se hicieron con minutos de diferencia.</span>

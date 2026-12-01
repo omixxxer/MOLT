@@ -1,5 +1,8 @@
-import { MODEL_DOWNLOAD_SIZE, type ClothingAnalysisSuggestion } from '../../ai/clothingAnalyzer'
+import { useState } from 'react'
+import type { ClothingAnalysisSuggestion } from '../../ai/clothingAnalyzer'
+import { confidenceLevel, confidenceText } from '../../ai/confidence'
 import { LatticeLoader } from '../reactBits'
+import AnalysisHelp from './AnalysisHelp'
 
 type Alternative = ClothingAnalysisSuggestion['alternatives'][number]
 
@@ -15,15 +18,12 @@ interface AnalysisCardProps {
   onAnalyze: () => void
 }
 
-function percent(value: number): string {
-  return value.toLocaleString('es', { style: 'percent', maximumFractionDigits: 0 })
-}
-
 /** What the model sees in the garment photos, in one glance, and the other things it could be. */
 export default function AnalysisCard({ analyzing, photoCount, suggestion, labelHasBrand, error, disabled, onAlternative, onAnalyze }: AnalysisCardProps) {
-  const shape = suggestion && [suggestion.sleeve?.label, suggestion.fit && `Corte ${suggestion.fit.label.toLocaleLowerCase('es')}`].filter(Boolean)
+  const level = suggestion && confidenceLevel(suggestion.confidenceByAttribute, suggestion.calibrated)
+  const [helpOpen, setHelpOpen] = useState(false)
   return (
-    <div className="analysis-card" role="status">
+    <div className="analysis-card" role="status" {...(level === 'check' ? { 'data-check': '' } : {})}>
       {analyzing && <LatticeLoader label={`Analizando ${photoCount} ${photoCount === 1 ? 'foto' : 'fotos'}`} fontSize={12} cellSize={5} />}
       {!analyzing && suggestion && (
         <>
@@ -32,11 +32,13 @@ export default function AnalysisCard({ analyzing, photoCount, suggestion, labelH
             <p className="analysis-main">{suggestion.subcategory || suggestion.category}</p>
             <p className="analysis-meta">
               {suggestion.subcategory ? `${suggestion.category} · ` : ''}
-              {percent(suggestion.confidenceByAttribute.category ?? 0)} de confianza{suggestion.calibrated ? '' : ' (no calibrada)'}
+              <span className="analysis-confidence">{confidenceText[level!]}</span>
             </p>
           </div>
           {suggestion.alternatives.length > 0 && (
             <div className="analysis-alternatives">
+              {/* In the order the model finds them likely; no percentages: next to a clear guess they read 0–1 % and look
+                  absurd, yet the right one is sometimes among them. */}
               <span>¿No es esto?</span>
               {suggestion.alternatives.map((candidate) => (
                 <button
@@ -46,12 +48,11 @@ export default function AnalysisCard({ analyzing, photoCount, suggestion, labelH
                   onClick={() => onAlternative(candidate)}
                   disabled={disabled}
                 >
-                  {candidate.subcategory || candidate.category} <small>{percent(candidate.score)}</small>
+                  {candidate.subcategory || candidate.category}
                 </button>
               ))}
             </div>
           )}
-          {shape && shape.length > 0 && <p className="analysis-info">{shape.join(' · ')} <small>(informativo, no se guarda)</small></p>}
           {suggestion.brand && !labelHasBrand && <p className="analysis-info">Marca leída en la prenda: {suggestion.brand.brand}</p>}
         </>
       )}
@@ -59,11 +60,9 @@ export default function AnalysisCard({ analyzing, photoCount, suggestion, labelH
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="analysis-links">
         <button type="button" onClick={onAnalyze} disabled={!photoCount || analyzing || disabled}>{analyzing ? 'Analizando…' : 'Analizar de nuevo'}</button>
-        <details className="analysis-details">
-          <summary>¿Cómo se analiza?</summary>
-          <p>Las fotos se analizan en este dispositivo: para analizarlas no se envían a ningún sitio. El modelo de Molt combina todas las fotos para sugerir categoría, subcategoría y estampado, y estima la manga o el corte del pantalón. El color se mide sobre la prenda, no sobre el fondo. La marca se lee si aparece escrita (etiqueta, lengüeta…); los logos sin letras no se reconocen. Talla y composición salen de la foto de la etiqueta, que solo se usa para leer texto: no cuenta para el tipo ni el color, y lo que lee sustituye a lo que hubiera en esos campos. Temporadas, estilo y estética se sugieren según el tipo de prenda, la manga y la composición, y puedes cambiarlos. Descarga del modelo la primera vez: {MODEL_DOWNLOAD_SIZE}.</p>
-        </details>
+        <button type="button" className="analysis-help-link" onClick={() => setHelpOpen(true)}>¿Cómo lo sabe?</button>
       </div>
+      {helpOpen && <AnalysisHelp onClose={() => setHelpOpen(false)} />}
     </div>
   )
 }
