@@ -3,6 +3,7 @@ import { Add01Icon, Camera01Icon, Image02Icon, Tag01Icon } from '@hugeicons/core
 import { HugeiconsIcon } from '@hugeicons/react'
 import BatchCard from './batchImport/BatchCard'
 import { CardDragProvider, useCardDrag } from './batchImport/cardDrag'
+import { useBatchDuplicates } from './batchImport/batchDuplicates'
 import {
   addPhotos,
   clearBatch,
@@ -16,12 +17,15 @@ import {
 import { MAX_PHOTO_BYTES, MAX_PHOTO_MB } from '../db/photoLimits'
 import { isStorageFull, STORAGE_FULL_MESSAGE } from '../db/storageHealth'
 import GarmentPhoto from './GarmentPhoto'
+import type { Garment } from '../types/domain'
 import { canReadClipboardImages, imagesFromClipboard, imagesFromDrop, imagesFromPaste, type IntakeResult } from './imageIntake'
 import { LatticeLoader } from './reactBits'
 
 interface BatchImportProps {
   /** After saving: how many garments were added. */
   onDone: (added: number) => void
+  /** The wardrobe, so each garment can say it seems to be in it already. */
+  wardrobe?: Garment[]
 }
 
 const accepted = ['image/jpeg', 'image/png', 'image/webp']
@@ -39,7 +43,7 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
  * (taken seconds apart, same type and colour) with its label, and cuts out the main photo. Nothing is saved until
  * the review; the analysis goes on if the user leaves this screen.
  */
-export default function BatchImport({ onDone }: BatchImportProps) {
+export default function BatchImport({ onDone, wardrobe }: BatchImportProps) {
   const batch = useBatch()
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -55,7 +59,9 @@ export default function BatchImport({ onDone }: BatchImportProps) {
   const waiting = batch.photos.length - done
   const current = batch.photos.find((photo) => photo.status === 'analyzing')
   const toSave = savable(batch)
-  const doubtful = batch.garments.filter((garment) => garment.include && reviewReasons(garment).length > 0)
+  // Garments that look like one of the wardrobe or an earlier one of the batch are worth checking too.
+  const duplicates = useBatchDuplicates(batch, wardrobe)
+  const doubtful = batch.garments.filter((garment) => garment.include && (reviewReasons(garment).length > 0 || duplicates.has(garment.id)))
   const left = timeLeft(batch, now)
   // A garment being corrected stays in view until the tab changes: it must not vanish at the first letter typed.
   const keptInView = useRef(new Set<string>())
@@ -225,7 +231,7 @@ export default function BatchImport({ onDone }: BatchImportProps) {
             )}
             <ul className="batch-grid">
               {shown.map((garment) => (
-                <BatchCard key={garment.id} garment={garment} photos={photos} disabled={saving} />
+                <BatchCard key={garment.id} garment={garment} photos={photos} disabled={saving} duplicates={duplicates.get(garment.id)} />
               ))}
               <NewGarmentDrop />
               {!onlyDoubtful && current && (

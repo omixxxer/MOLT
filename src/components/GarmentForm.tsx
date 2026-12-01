@@ -31,6 +31,7 @@ import {
 } from '../types/domain'
 import ColorPalette from './ColorPalette'
 import AnalysisCard from './garmentForm/AnalysisCard'
+import DuplicateNotice, { usePossibleDuplicates } from './garmentForm/DuplicateNotice'
 import { analysisRecord } from './garmentForm/analysisRecord'
 import { ChipsField, FormFold, FieldHeading, FormSection, SuggestedBadge, SuggestInput } from './garmentForm/fields'
 import { createSuggestedGarmentName, isProposedName } from './garmentForm/garmentName'
@@ -72,9 +73,13 @@ interface GarmentFormProps {
   onSwitchToBatch?: (files: File[]) => void
   /** Photos shared to Molt from another app (src/sw.ts), added as the form opens, as from the internet. */
   sharedPhotos?: File[]
+  /** The wardrobe, to warn when the garment being added seems to be in it already («¿Ya la tienes?»). */
+  wardrobe?: Garment[]
+  /** Opens a garment of the wardrobe over the form, to compare it. */
+  onOpenGarment?: (garment: Garment) => void
 }
 
-export default function GarmentForm({ garment, stored, onSave, onCancel, submitLabel, onSwitchToBatch, sharedPhotos }: GarmentFormProps) {
+export default function GarmentForm({ garment, stored, onSave, onCancel, submitLabel, onSwitchToBatch, sharedPhotos, wardrobe, onOpenGarment }: GarmentFormProps) {
   const fieldId = useId()
   const [name, setName] = useState(garment?.name ?? '')
   const [category, setCategory] = useState<GarmentCategory>(garment?.category ?? 'Parte superior')
@@ -115,6 +120,8 @@ export default function GarmentForm({ garment, stored, onSave, onCancel, submitL
   const [labelError, setLabelError] = useState('')
   // Label photos chosen among the garment photos, moved to the label's own place (they can be put back).
   const [movedLabels, setMovedLabels] = useState<Blob[]>([])
+  // Garments of the wardrobe the user said are not this one.
+  const [notDuplicates, setNotDuplicates] = useState<ReadonlySet<string>>(() => new Set())
   const analysisRequestId = useRef(0)
   const labelRequestId = useRef(0)
   // Analyses finish later; they must see what the user typed meanwhile, not the values when they started.
@@ -543,6 +550,14 @@ export default function GarmentForm({ garment, stored, onSave, onCancel, submitL
   ] as const).filter(([, value]) => value)
 
   const hasPhotos = photos.length > 0
+  // Only when adding, once the photos have been analysed and cut out (or the user filled the type in by hand).
+  const duplicates = usePossibleDuplicates(
+    { category, subcategory, colors, pattern, brand, size },
+    cutout,
+    garment ? undefined : wardrobe,
+    hasPhotos && !analyzing && !cuttingOut,
+    notDuplicates
+  )
   const labelSummary = [brand, size, composition].filter(Boolean).join(' · ')
   const usageSummary = [selectedSeasons.length === seasons.length ? 'Todo el año' : selectedSeasons.join(', '), levels.join(', '), styles.join(', ')].filter(Boolean).join(' · ')
 
@@ -612,6 +627,14 @@ export default function GarmentForm({ garment, stored, onSave, onCancel, submitL
                 if (isProposedName(name, taxonomy.subcategories.map((entry) => entry.label))) setNameManuallyEdited(false)
                 void analyzeImage()
               }}
+            />
+
+            <DuplicateNotice
+              matches={duplicates}
+              disabled={saving}
+              onOpen={onOpenGarment}
+              onDismiss={() => setNotDuplicates((current) => new Set([...current, ...duplicates.map((entry) => entry.garment.id)]))}
+              onSame={onCancel}
             />
 
             <FormSection title="La prenda">

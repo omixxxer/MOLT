@@ -113,6 +113,29 @@ describe('wardrobe flow', () => {
     expect(screen.getByRole('heading', { name: /añadir prenda/i })).toBeInTheDocument()
   })
 
+  it('asks «¿Ya la tienes?» when the new garment looks like one in the wardrobe', async () => {
+    await database.garments.add({ ...plainGarment('old', 'Sudadera gris'), code: 'SUD-001', subcategory: 'Sudadera', colors: ['Gris'] })
+    await database.garments.add({ ...plainGarment('black', 'Sudadera negra'), subcategory: 'Sudadera', colors: ['Negro'] })
+    vi.mocked(analyzeGarmentImage).mockResolvedValue({
+      category: 'Parte superior', subcategory: 'Sudadera', colors: ['Gris'], alternatives: [],
+      confidenceByAttribute: { category: 0.95, subcategory: 0.9, colors: 0.8 }, unknownAttributes: [],
+      modelId: 'test', modelVersion: 'test', calibrated: true, segmentations: [], analyzedAt: '2026-10-20T12:00:00.000Z'
+    })
+    const user = userEvent.setup()
+    await renderInWardrobe()
+    await user.click(await screen.findByRole('button', { name: addGarment }))
+    await user.upload(await screen.findByLabelText('Seleccionar fotografía de la prenda'), new File(['image-bytes'], 'hoodie.png', { type: 'image/png' }))
+
+    const notice = await screen.findByRole('status', { name: '¿Ya la tienes?' })
+    expect(within(notice).getByRole('button', { name: 'Ver Sudadera gris (SUD-001)' })).toBeInTheDocument()
+    expect(within(notice).queryByText('Sudadera negra')).not.toBeInTheDocument()
+    await user.click(within(notice).getByRole('button', { name: 'Ver Sudadera gris (SUD-001)' }))
+    expect(await screen.findByRole('dialog', { name: /Sudadera gris/ })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'No, es otra' }))
+    expect(screen.queryByRole('status', { name: '¿Ya la tienes?' })).not.toBeInTheDocument()
+  })
+
   it('fills the optional garment name from the local analysis suggestion and saves it', async () => {
     vi.mocked(analyzeGarmentImage).mockResolvedValue({
       category: 'Parte superior',
