@@ -11,12 +11,12 @@ import { GarmentThumbnail } from '../GarmentPhoto'
 export function usePossibleDuplicates(query: DuplicateQuery, cutout: Blob | undefined, wardrobe: Garment[] | undefined, ready: boolean, dismissed: ReadonlySet<string>): PossibleDuplicate[] {
   const { category, subcategory, pattern, brand, size, composition } = query
   const colorKey = query.colors.join('|')
-  const alternativeKey = (query.alternativeSubcategories ?? []).join('|')
+  const alternativeKey = (query.alternatives ?? []).map((entry) => `${entry.category}>${entry.subcategory}`).join('|')
   const candidates = useMemo(
     () => ready && wardrobe?.length
       ? possibleDuplicates({
           category, subcategory, colors: colorKey ? colorKey.split('|') : [], pattern, brand, size, composition,
-          ...(alternativeKey ? { alternativeSubcategories: alternativeKey.split('|') } : {})
+          ...(alternativeKey ? { alternatives: alternativeKey.split('|').map((entry) => { const [other, type] = entry.split('>'); return { category: other!, subcategory: type! } }) } : {})
         }, wardrobe, dismissed)
       : [],
     [ready, wardrobe, dismissed, category, subcategory, colorKey, pattern, brand, size, composition, alternativeKey]

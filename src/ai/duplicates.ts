@@ -2,8 +2,9 @@ import type { Garment } from '../types/domain'
 
 // «¿Ya la tienes?»: a garment being added that may already be in the wardrobe. Whole-photo similarity cannot tell
 // garments apart (batchGrouping.ts: two hoodies shot the same way score 0.95), so the match is on what the garment
-// is: the same type and colour, and nothing that contradicts it (another brand, size, pattern or composition). When
-// both have a cut-out, the colours of the cut-outs are compared too. The user decides: it is a notice, never a block.
+// is: the same type and colour, and nothing that contradicts it (another brand, size or composition). When both
+// have a cut-out, the colours of the cut-outs are compared too. The user decides: it is a notice, never a block.
+// Measured with bench/duplicates.html?wardrobe on 41 garments of the user (01-12-2026), see the README.
 
 /** What is known of the garment being added. */
 export interface DuplicateQuery {
@@ -16,10 +17,10 @@ export interface DuplicateQuery {
   /** «95 % algodón, 5 % elastano», as read on the label or typed. */
   composition?: string
   /**
-   * The other subcategories the model found likely («¿No es esto?»), while the type is still its suggestion: a
-   * garment of one of them may be this one, if everything else agrees.
+   * The other types the model found likely («¿No es esto?»), of any category, while the type is still its
+   * suggestion: a garment of one of them may be this one, if everything else agrees and the cut-outs look much alike.
    */
-  alternativeSubcategories?: string[]
+  alternatives?: Array<{ category: string; subcategory: string }>
 }
 
 export interface PossibleDuplicate {
@@ -27,8 +28,8 @@ export interface PossibleDuplicate {
   /** Higher is more alike; only to order them. */
   score: number
   /**
-   * The colour names share nothing (a dark grey read as black once and as grey the next): only a close look at both
-   * cut-outs can keep it (compareCutouts).
+   * A doubtful match, that only a close look at both cut-outs can keep (compareCutouts): the colour names share
+   * nothing (a dark grey read as black once and as grey the next), or the type is one of the alternatives.
    */
   needsCutout?: boolean
 }
@@ -56,6 +57,11 @@ export function compositionKey(value: string | undefined): string {
   return [...parts.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([fibre, percent]) => `${fibre}:${percent}`).join('|')
 }
 
+/** Whether `other` is among the alternatives of `query`. */
+function amongAlternatives(query: DuplicateQuery, other: DuplicateQuery) {
+  return (query.alternatives ?? []).some((entry) => entry.category === other.category && plain(entry.subcategory) === plain(other.subcategory))
+}
+
 /** Both known and different: then they are not the same garment. */
 function differ(left: string, right: string) {
   return Boolean(left && right && left !== right)
@@ -63,21 +69,19 @@ function differ(left: string, right: string) {
 
 /**
  * How alike a garment (of the wardrobe, or another of the same batch) is to the one being added, or undefined when it
- * cannot be the same one: another category, another subcategory (unless the model found it likely too), another brand,
- * size, pattern or composition. Without a main colour name in common it is only kept for the cut-outs to decide
- * (`needsCutout`), and not when the subcategory was already an alternative: one doubt is enough.
+ * cannot be the same one: another type (unless the model found it likely too), another brand, size or composition.
+ * The pattern only weighs: the model reads the same garment as «Liso» once and «Otro estampado» the next (2 of 41
+ * garments measured). A doubtful match (an alternative type, or no main colour name in common) is only kept for the
+ * cut-outs to decide (`needsCutout`), and two doubts are too many.
  */
 export function matchDuplicate(query: DuplicateQuery, garment: DuplicateQuery): Omit<PossibleDuplicate, 'garment'> | undefined {
-  if (garment.category !== query.category) return undefined
   const subcategory = plain(query.subcategory)
   const theirType = plain(garment.subcategory)
   if (!subcategory || !theirType) return undefined
-  const alternative = theirType !== subcategory
-  if (alternative && !(query.alternativeSubcategories ?? []).map(plain).includes(theirType)
-    && !(garment.alternativeSubcategories ?? []).map(plain).includes(subcategory)) return undefined
+  const alternative = garment.category !== query.category || theirType !== subcategory
+  if (alternative && !amongAlternatives(query, garment) && !amongAlternatives(garment, query)) return undefined
   if (differ(brandKey(query.brand), brandKey(garment.brand))) return undefined
   if (differ(sizeKey(query.size), sizeKey(garment.size))) return undefined
-  if (differ(plain(query.pattern), plain(garment.pattern))) return undefined
   if (differ(compositionKey(query.composition), compositionKey(garment.composition))) return undefined
   // The main colours (the first two): a third one is often a detail or what the cut-out left.
   const mine = query.colors.slice(0, 2).map(plain)
@@ -89,11 +93,11 @@ export function matchDuplicate(query: DuplicateQuery, garment: DuplicateQuery): 
     + (shared && mine.length === theirs.length && shared === mine.length ? 1 : 0)
     + (same(brandKey(query.brand), brandKey(garment.brand)) ? 2 : 0)
     + (same(sizeKey(query.size), sizeKey(garment.size)) ? 1 : 0)
-    + (same(plain(query.pattern), plain(garment.pattern)) ? 0.5 : 0)
+    + (same(plain(query.pattern), plain(garment.pattern)) ? 0.5 : differ(plain(query.pattern), plain(garment.pattern)) ? -0.5 : 0)
     // The same fibres in the same amounts is rare between two garments.
     + (same(compositionKey(query.composition), compositionKey(garment.composition)) ? 2 : 0)
     - (alternative ? 1 : 0)
-  return shared ? { score } : { score, needsCutout: true }
+  return shared && !alternative ? { score } : { score, needsCutout: true }
 }
 
 /** The score of matchDuplicate, or undefined when it cannot be the same garment or only the cut-outs could say. */
@@ -106,9 +110,9 @@ export function duplicateScore(query: DuplicateQuery, garment: DuplicateQuery): 
 export function wardrobeQuery(garment: Garment): DuplicateQuery {
   const suggestions = garment.analysis?.suggestions
   const alternatives = suggestions && plain(suggestions.subcategory) === plain(garment.subcategory)
-    ? (suggestions.alternatives ?? []).filter((entry) => entry.category === garment.category && entry.subcategory).map((entry) => entry.subcategory)
+    ? (suggestions.alternatives ?? []).filter((entry) => entry.subcategory)
     : []
-  return alternatives.length ? { ...garment, alternativeSubcategories: alternatives } : garment
+  return alternatives.length ? { ...garment, alternatives } : garment
 }
 
 /** The garments of the wardrobe that may be this one, most alike first (those that need the cut-outs included). */

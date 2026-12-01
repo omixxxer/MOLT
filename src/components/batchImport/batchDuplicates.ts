@@ -21,9 +21,9 @@ export function batchQuery(garment: BatchGarment): DuplicateQuery {
   const brand = label?.brand?.brand ?? suggestion?.brand?.brand
   const size = garmentSize(garment)?.value
   const composition = label?.composition?.value
-  // While the type is the model's, the others it found likely in that category may be it too.
+  // While the type is the model's, the others it found likely may be it too.
   const alternatives = suggestion && garment.subcategory === undefined && garment.category === suggestion.category
-    ? suggestion.alternatives.filter((entry) => entry.category === garment.category && entry.subcategory).map((entry) => entry.subcategory)
+    ? suggestion.alternatives.filter((entry) => entry.subcategory).map(({ category, subcategory }) => ({ category, subcategory }))
     : []
   return {
     category: garment.category,
@@ -33,7 +33,7 @@ export function batchQuery(garment: BatchGarment): DuplicateQuery {
     ...(brand ? { brand } : {}),
     ...(size ? { size } : {}),
     ...(composition ? { composition } : {}),
-    ...(alternatives.length ? { alternativeSubcategories: alternatives } : {})
+    ...(alternatives.length ? { alternatives } : {})
   }
 }
 

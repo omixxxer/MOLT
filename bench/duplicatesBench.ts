@@ -2,11 +2,13 @@
 // prenda» does (analysis, cut-out, colours of the cut-out), then every pair is compared. A pair of photos of the same
 // garment (same file name before the last _ or -) should be flagged; a pair of different garments should not.
 
-import { analyzeGarmentImage } from '../src/ai/clothingAnalyzer'
+import { analyzeGarmentImage, labelSize, readGarmentLabels } from '../src/ai/clothingAnalyzer'
 import { cutOutGarments, cutoutColors } from '../src/ai/cutout'
 import { appCutoutOptions } from '../src/ai/cutoutOptions'
-import { compareTwoCutouts } from '../src/ai/duplicateImages'
-import { matchDuplicate, type DuplicateQuery } from '../src/ai/duplicates'
+import { compareCutouts, compareTwoCutouts } from '../src/ai/duplicateImages'
+import { matchDuplicate, possibleDuplicates, wardrobeQuery, type DuplicateQuery } from '../src/ai/duplicates'
+import { garmentRepository } from '../src/db/garmentRepository'
+import type { Garment } from '../src/types/domain'
 
 interface Item {
   file: File
@@ -43,7 +45,7 @@ async function prepare(file: File): Promise<Item> {
   const map = suggestion.segmentations[0]
   const [main] = map ? await cutOutGarments(file, map, 'single', appCutoutOptions(suggestion.category)) : []
   const measured = main ? await cutoutColors(main.image).catch(() => []) : []
-  const alternatives = suggestion.alternatives.filter((entry) => entry.category === suggestion.category && entry.subcategory).map((entry) => entry.subcategory)
+  const alternatives = suggestion.alternatives.filter((entry) => entry.subcategory).map(({ category, subcategory }) => ({ category, subcategory }))
   return {
     file,
     garment: garmentOf(file.name),
@@ -54,7 +56,7 @@ async function prepare(file: File): Promise<Item> {
       colors: measured.length ? measured.map((entry) => entry.color) : suggestion.colors,
       ...(suggestion.pattern ? { pattern: suggestion.pattern.label } : {}),
       ...(suggestion.brand ? { brand: suggestion.brand.brand } : {}),
-      ...(alternatives.length ? { alternativeSubcategories: alternatives } : {})
+      ...(alternatives.length ? { alternatives } : {})
     }
   }
 }
@@ -75,13 +77,18 @@ function reason(left: Item, right: Item, flagged: boolean): string {
   return 'los recortes no se parecen'
 }
 
+/** In the first version two known patterns that differ ruled the pair out. */
+function patternsClash(left: DuplicateQuery, right: DuplicateQuery) {
+  return Boolean(left.pattern && right.pattern && left.pattern !== right.pattern)
+}
+
 async function comparePair(left: Item, right: Item): Promise<PairResult> {
   const match = matchDuplicate(left.query, right.query)
   const cutouts = match ? await compareTwoCutouts(left.cutout, right.cutout, match.needsCutout) : { agree: false }
   const flagged = Boolean(match && cutouts.agree)
-  const strip = ({ alternativeSubcategories: _alternatives, ...query }: DuplicateQuery) => query
+  const strip = ({ alternatives: _alternatives, ...query }: DuplicateQuery) => query
   const before = matchDuplicate(strip(left.query), strip(right.query))
-  const flaggedBefore = Boolean(before && !before.needsCutout && (await compareTwoCutouts(left.cutout, right.cutout)).agree)
+  const flaggedBefore = Boolean(before && !before.needsCutout && !patternsClash(left.query, right.query) && (await compareTwoCutouts(left.cutout, right.cutout)).agree)
   return { left: left.file.name, right: right.file.name, same: left.garment === right.garment, flagged, flaggedBefore, why: reason(left, right, flagged) }
 }
 
@@ -167,6 +174,140 @@ export async function run(files: File[]) {
   say(`${items.length} fotos, ${pairs.length} parejas.`)
   return { items, pairs }
 }
+
+// ?wardrobe: with the garments saved in this browser (read only). Two measures: which pairs of the wardrobe would
+// warn of each other, and whether each garment, added again from its own photo as «Una prenda» does, finds itself.
+
+interface ReAdd {
+  code: string
+  name: string
+  /** Where the garment itself is among the garments shown (1–3), or undefined when it is not shown. */
+  rank?: number
+  rankBefore?: number
+  /** The others shown with it. */
+  others: string[]
+  seen: string
+  saved: string
+  why?: string
+}
+
+const label = (garment: Garment) => `${garment.code ?? ''} ${garment.name}`.trim()
+const savedDescription = (garment: Garment) => describe(wardrobeQuery(garment))
+
+async function reAdd(garment: Garment, wardrobe: Garment[]): Promise<ReAdd | undefined> {
+  const photos = await garmentRepository.photos(garment.id)
+  if (!photos) return undefined
+  const suggestion = await analyzeGarmentImage([photos.image])
+  const map = suggestion.segmentations[0]
+  const [main] = map ? await cutOutGarments(photos.image, map, 'single', appCutoutOptions(suggestion.category)) : []
+  const measured = main ? await cutoutColors(main.image).catch(() => []) : []
+  const labels = [photos.labelImage, ...(photos.additionalLabelImages ?? [])].filter((image): image is Blob => Boolean(image))
+  const reading = labels.length ? await readGarmentLabels(labels).catch(() => undefined) : undefined
+  const brand = reading?.brand?.brand ?? suggestion.brand?.brand
+  const size = labelSize(reading, suggestion.category)?.value
+  const alternatives = suggestion.alternatives.filter((entry) => entry.subcategory).map(({ category, subcategory }) => ({ category, subcategory }))
+  const query: DuplicateQuery = {
+    category: suggestion.category,
+    subcategory: suggestion.subcategory,
+    colors: measured.length ? measured.map((entry) => entry.color) : suggestion.colors,
+    ...(suggestion.pattern ? { pattern: suggestion.pattern.label } : {}),
+    ...(brand ? { brand } : {}),
+    ...(size ? { size } : {}),
+    ...(reading?.composition ? { composition: reading.composition.value } : {}),
+    ...(alternatives.length ? { alternatives } : {})
+  }
+  const shown = await compareCutouts(main?.image, possibleDuplicates(query, wardrobe))
+  // The first version: no alternatives on either side, no composition, colour names must agree.
+  const { alternatives: _alternatives, composition: _composition, ...strict } = query
+  const before = await compareCutouts(main?.image, possibleDuplicates(strict, wardrobe.map(({ analysis: _analysis, composition: _stored, ...entry }) => entry)).filter((entry) => !entry.needsCutout && !patternsClash(strict, entry.garment)))
+  const rank = shown.findIndex((entry) => entry.garment.id === garment.id) + 1
+  const rankBefore = before.findIndex((entry) => entry.garment.id === garment.id) + 1
+  const self: Item = { file: new File([], ''), garment: '', query: wardrobeQuery(garment) }
+  return {
+    code: garment.code ?? garment.id,
+    name: garment.name,
+    ...(rank ? { rank } : { why: matchDuplicate(query, wardrobeQuery(garment)) ? 'los recortes no se parecen, o quedó fuera de los 3' : reason({ ...self, query }, self, false) }),
+    ...(rankBefore ? { rankBefore } : {}),
+    others: shown.filter((entry) => entry.garment.id !== garment.id).map((entry) => label(entry.garment)),
+    seen: describe(query),
+    saved: savedDescription(garment)
+  }
+}
+
+async function runWardrobe() {
+  const wardrobe = await garmentRepository.list()
+  const thumbnails = await garmentRepository.thumbnails(wardrobe.map((garment) => garment.id))
+  say(`Comparando las ${wardrobe.length} prendas guardadas entre sí…`)
+  const flagged: Array<{ left: Garment; right: Garment; needsCutout: boolean }> = []
+  for (let left = 0; left < wardrobe.length; left += 1) {
+    for (let right = left + 1; right < wardrobe.length; right += 1) {
+      const [a, b] = [wardrobe[left]!, wardrobe[right]!]
+      const match = matchDuplicate(wardrobeQuery(a), wardrobeQuery(b))
+      if (!match) continue
+      const cutouts = await compareTwoCutouts(a.hasCutout ? thumbnails.get(a.id) : undefined, b.hasCutout ? thumbnails.get(b.id) : undefined, match.needsCutout)
+      if (cutouts.agree) flagged.push({ left: a, right: b, needsCutout: Boolean(match.needsCutout) })
+    }
+  }
+  const readds: ReAdd[] = []
+  for (const [index, garment] of wardrobe.entries()) {
+    say(`Volviendo a añadir ${index + 1} de ${wardrobe.length}: ${label(garment)}`)
+    try {
+      const result = await reAdd(garment, wardrobe)
+      if (result) readds.push(result)
+    } catch (error) {
+      console.warn('No se pudo volver a añadir', label(garment), error)
+    }
+  }
+  const found = readds.filter((entry) => entry.rank).length
+  const foundBefore = readds.filter((entry) => entry.rankBefore).length
+  const withOthers = readds.filter((entry) => entry.others.length).length
+  const picture = (garment: Garment) => {
+    const image = document.createElement('img')
+    const thumbnail = thumbnails.get(garment.id)
+    if (thumbnail) image.src = URL.createObjectURL(thumbnail)
+    image.alt = ''
+    return image
+  }
+  output.innerHTML = `
+    <table>
+      <tr><th>Volver a añadir cada prenda con su foto</th><td>se reconoce ${found} de ${readds.length} (primera versión: ${foundBefore}); con otras prendas en el aviso, ${withOthers}</td></tr>
+      <tr><th>Parejas del armario que se avisarían</th><td>${flagged.length} de ${wardrobe.length * (wardrobe.length - 1) / 2}</td></tr>
+    </table>
+    <h2>Parejas del armario que se avisarían entre sí (${flagged.length})</h2>
+    <p>Cada una es o una prenda guardada dos veces o una falsa alarma.</p>`
+  const pairs = document.createElement('table')
+  for (const { left, right, needsCutout } of flagged) {
+    const row = pairs.insertRow()
+    row.insertCell().append(picture(left), picture(right))
+    row.insertCell().textContent = `${label(left)} · ${label(right)}`
+    row.insertCell().textContent = `${savedDescription(left)} ↔ ${savedDescription(right)}${needsCutout ? ' (por el color de los recortes)' : ''}`
+  }
+  output.append(pairs)
+  const heading = document.createElement('h2')
+  heading.textContent = 'Cada prenda, añadida otra vez'
+  output.append(heading)
+  const table = document.createElement('table')
+  const head = table.insertRow()
+  for (const title of ['Prenda', 'Guardada', 'Vista ahora', '¿Se reconoce?', 'Otras en el aviso']) head.insertCell().textContent = title
+  for (const entry of readds) {
+    const row = table.insertRow()
+    row.insertCell().textContent = `${entry.code} ${entry.name}`
+    row.insertCell().textContent = entry.saved
+    row.insertCell().textContent = entry.seen
+    const cell = row.insertCell()
+    cell.textContent = entry.rank ? `sí (${entry.rank}.ª)` : `no: ${entry.why}`
+    if (!entry.rank) cell.className = 'miss'
+    row.insertCell().textContent = entry.others.join(', ')
+  }
+  output.append(table)
+  const blob = new Blob([JSON.stringify({ measuredAt: new Date().toISOString(), found, foundBefore, total: readds.length, flagged: flagged.map(({ left, right, needsCutout }) => ({ left: label(left), right: label(right), needsCutout })), readds }, null, 2)], { type: 'application/json' })
+  download.href = URL.createObjectURL(blob)
+  download.download = 'duplicates-wardrobe.json'
+  download.hidden = false
+  say(`${wardrobe.length} prendas: se reconocen ${found} de ${readds.length}; ${flagged.length} parejas avisarían.`)
+}
+
+if (new URLSearchParams(location.search).has('wardrobe')) void runWardrobe()
 
 document.querySelector<HTMLInputElement>('#photos')!.addEventListener('change', (event) => {
   const files = [...((event.currentTarget as HTMLInputElement).files ?? [])]

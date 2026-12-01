@@ -26,10 +26,11 @@ describe('duplicateScore', () => {
     expect(duplicateScore({ ...query, subcategory: '' }, garment('a', { subcategory: '' }))).toBeUndefined()
   })
 
-  it('is not the same garment with another brand, size or pattern, but missing ones say nothing', () => {
+  it('is not the same garment with another brand or size, but missing ones say nothing', () => {
     expect(duplicateScore({ ...query, brand: 'Nike' }, garment('a', { brand: 'Adidas' }))).toBeUndefined()
     expect(duplicateScore({ ...query, size: 'M' }, garment('a', { size: 'L' }))).toBeUndefined()
-    expect(duplicateScore({ ...query, pattern: 'Liso' }, garment('a', { pattern: 'Rayas' }))).toBeUndefined()
+    // The model reads one garment's pattern differently from one photo to the next: it only weighs.
+    expect(duplicateScore({ ...query, pattern: 'Liso' }, garment('a', { pattern: 'Rayas' }))!).toBeLessThan(duplicateScore({ ...query, pattern: 'Liso' }, garment('a', { pattern: 'Liso' }))!)
     expect(duplicateScore({ ...query, brand: 'Nike', size: 'M' }, garment('a'))).toBeGreaterThan(0)
   })
 
@@ -82,13 +83,14 @@ describe('composition', () => {
 })
 
 describe('alternative subcategories', () => {
-  it('matches a type the model also found likely, below the same type', () => {
-    const doubtful = { ...query, alternativeSubcategories: ['Jersey'] }
-    const jumper = duplicateScore(doubtful, garment('a', { subcategory: 'Jersey' }))
-    expect(jumper).toBeDefined()
-    expect(jumper!).toBeLessThan(duplicateScore(doubtful, garment('a'))!)
-    expect(duplicateScore(doubtful, garment('a', { subcategory: 'Camiseta' }))).toBeUndefined()
-    // One doubt is enough: another type and other colour names are not offered.
+  it('leaves a type the model also found likely, of any category, for the cut-outs to decide', () => {
+    const doubtful = { ...query, alternatives: [{ category: 'Parte superior', subcategory: 'Jersey' }, { category: 'Abrigo', subcategory: 'Chaqueta' }] }
+    const jumper = matchDuplicate(doubtful, garment('a', { subcategory: 'Jersey' }))
+    expect(jumper?.needsCutout).toBe(true)
+    expect(jumper!.score).toBeLessThan(duplicateScore(doubtful, garment('a'))!)
+    expect(matchDuplicate(doubtful, garment('a', { category: 'Abrigo', subcategory: 'Chaqueta' }))?.needsCutout).toBe(true)
+    expect(matchDuplicate(doubtful, garment('a', { subcategory: 'Camiseta' }))).toBeUndefined()
+    // Two doubts are too many: another type and other colour names are not offered.
     expect(matchDuplicate(doubtful, garment('a', { subcategory: 'Jersey', colors: ['Negro'] }))).toBeUndefined()
   })
 
@@ -97,7 +99,7 @@ describe('alternative subcategories', () => {
       modelId: 'm', modelVersion: 'v', analyzedAt: '', confidenceByAttribute: {}, sourcesByAttribute: {}, unknownAttributes: [], correctedAttributes: [],
       suggestions: { category: 'Parte superior' as const, subcategory: 'Jersey', colors: ['Gris'], alternatives: [{ category: 'Parte superior' as const, subcategory: 'Sudadera', score: 0.3 }] }
     }
-    expect(possibleDuplicates(query, [garment('a', { subcategory: 'Jersey', analysis })])).toHaveLength(1)
+    expect(possibleDuplicates(query, [garment('a', { subcategory: 'Jersey', analysis })])[0]?.needsCutout).toBe(true)
     expect(possibleDuplicates(query, [garment('a', { subcategory: 'Camisa', analysis })])).toHaveLength(0)
   })
 })

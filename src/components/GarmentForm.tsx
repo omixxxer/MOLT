@@ -551,12 +551,12 @@ export default function GarmentForm({ garment, stored, onSave, onCancel, submitL
 
   const hasPhotos = photos.length > 0
   // Only when adding, once the photos have been analysed and cut out (or the user filled the type in by hand).
-  // While the type is the model's suggestion, the others it found likely in that category may be it too.
-  const alternativeSubcategories = suggested.has('subcategory') && analysisSuggestion
-    ? analysisSuggestion.alternatives.filter((entry) => entry.category === category && entry.subcategory).map((entry) => entry.subcategory)
+  // While the type is the model's suggestion, the others it found likely may be it too.
+  const alternatives = suggested.has('subcategory') && analysisSuggestion
+    ? analysisSuggestion.alternatives.filter((entry) => entry.subcategory).map(({ category: other, subcategory: type }) => ({ category: other, subcategory: type }))
     : undefined
   const duplicates = usePossibleDuplicates(
-    { category, subcategory, colors, pattern, brand, size, composition, alternativeSubcategories },
+    { category, subcategory, colors, pattern, brand, size, composition, alternatives },
     cutout,
     garment ? undefined : wardrobe,
     hasPhotos && !analyzing && !cuttingOut,
