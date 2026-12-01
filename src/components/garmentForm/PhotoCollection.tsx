@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from 'react'
+import { useRef, useState, type DragEvent } from 'react'
 import { Add01Icon, Cancel01Icon, ClipboardPasteIcon, Image02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { MAX_PHOTO_MB } from '../../db/photoLimits'
@@ -24,16 +24,28 @@ interface PhotoCollectionProps {
   cuttingOut: boolean
   canToggleCutout: boolean
   onToggleCutout: () => void
+  /** The main photo's cut-out has finished (with or without a result), so the crop hint can show. */
+  cutoutTried?: boolean
+}
+
+/** «No volver a mostrar» of the crop hint, per browser. */
+export const CROP_HINT_KEY = 'molt-crop-hint-hidden'
+
+function cropHintHidden(): boolean {
+  try { return localStorage.getItem(CROP_HINT_KEY) === '1' } catch { return false }
 }
 
 /**
  * The garment's photos: before the first one, a place to drop them; then the photo in large with the others as
  * thumbnails. The first is the main one; the one in view can be made main, edited (turned and cropped) or removed.
  */
-export default function PhotoCollection({ photos, max, disabled, onAdd, onIntakeError, onChange, cutout, cuttingOut, canToggleCutout, onToggleCutout }: PhotoCollectionProps) {
+export default function PhotoCollection({ photos, max, disabled, onAdd, onIntakeError, onChange, cutout, cuttingOut, canToggleCutout, onToggleCutout, cutoutTried = false }: PhotoCollectionProps) {
   const [viewed, setViewed] = useState(0)
   const [dragging, setDragging] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [hintHidden, setHintHidden] = useState(cropHintHidden)
+  // Photos that come out of the editor: the hint has done its job for them.
+  const edited = useRef(new WeakSet<Blob>())
   const index = Math.min(viewed, Math.max(0, photos.length - 1))
   const isMain = index === 0
   const photo = photos[index]
@@ -96,6 +108,14 @@ export default function PhotoCollection({ photos, max, disabled, onAdd, onIntake
   }
 
   const showCutout = isMain && cutout
+  // Cropping the photo close to the garment leaves SlimSAM less bedspread or floor to mistake for it. Without a
+  // cut-out (and not because «Ver con fondo» was chosen) it is said always; with one, until «No volver a mostrar».
+  const cutoutFailed = !canToggleCutout
+  const showCropHint = cutoutTried && !cuttingOut && photos[0] !== undefined && !edited.current.has(photos[0]) && (cutoutFailed || (Boolean(cutout) && !hintHidden))
+  const hideCropHint = () => {
+    setHintHidden(true)
+    try { localStorage.setItem(CROP_HINT_KEY, '1') } catch { /* private window: it shows again next time */ }
+  }
   return (
     <div className="photo-gallery" {...dropHandlers} {...(dragging ? { 'data-dragging': '' } : {})}>
       <div className="photo-stage" {...(showCutout ? { 'data-cutout': '' } : {})}>
@@ -117,13 +137,27 @@ export default function PhotoCollection({ photos, max, disabled, onAdd, onIntake
           </button>
         </div>
       </div>
+      {showCropHint && (
+        <p className="moved-label crop-hint" role="status">
+          <span>
+            {cutoutFailed
+              ? 'No he podido quitar el fondo con fiabilidad. Recorta la foto ajustada a la prenda y lo intento de nuevo.'
+              : '¿Quedan restos del fondo? Recorta la foto ajustada a la prenda: el recorte sale más limpio.'}
+          </span>
+          <span className="crop-hint-actions">
+            <button type="button" disabled={disabled} onClick={() => { setViewed(0); setEditing(true) }}>Recortar foto</button>
+            {!cutoutFailed && <button type="button" className="crop-hint-dismiss" disabled={disabled} onClick={hideCropHint}>No volver a mostrar</button>}
+          </span>
+        </p>
+      )}
       {editing && (
         <PhotoEditor
           photo={photo}
           onCancel={() => setEditing(false)}
-          onApply={(edited) => {
+          onApply={(result) => {
             setEditing(false)
-            onChange(photos.map((entry, photoIndex) => (photoIndex === index ? edited : entry)))
+            edited.current.add(result)
+            onChange(photos.map((entry, photoIndex) => (photoIndex === index ? result : entry)))
           }}
         />
       )}
