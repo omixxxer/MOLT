@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { compareCutouts, cutoutsMayMatch } from '../../ai/duplicateImages'
-import { duplicateScore, MAX_DUPLICATES, possibleDuplicates, type DuplicateQuery, type PossibleDuplicate } from '../../ai/duplicates'
+import { compareCutouts, compareTwoCutouts } from '../../ai/duplicateImages'
+import { matchDuplicate, MAX_DUPLICATES, possibleDuplicates, type DuplicateQuery, type PossibleDuplicate } from '../../ai/duplicates'
 import type { Garment } from '../../types/domain'
 import { garmentLabel, garmentSize, garmentSubcategory, mainSuggestion, type BatchGarment, type BatchState } from './batchQueue'
 
@@ -17,15 +17,23 @@ export interface BatchDuplicates {
 /** What is known of a garment of the batch, as the duplicate check reads it. */
 export function batchQuery(garment: BatchGarment): DuplicateQuery {
   const suggestion = mainSuggestion(garment)
-  const brand = garmentLabel(garment)?.brand?.brand ?? suggestion?.brand?.brand
+  const label = garmentLabel(garment)
+  const brand = label?.brand?.brand ?? suggestion?.brand?.brand
   const size = garmentSize(garment)?.value
+  const composition = label?.composition?.value
+  // While the type is the model's, the others it found likely in that category may be it too.
+  const alternatives = suggestion && garment.subcategory === undefined && garment.category === suggestion.category
+    ? suggestion.alternatives.filter((entry) => entry.category === garment.category && entry.subcategory).map((entry) => entry.subcategory)
+    : []
   return {
     category: garment.category,
     subcategory: garmentSubcategory(garment),
     colors: garment.colors,
     ...(suggestion?.pattern ? { pattern: suggestion.pattern.label } : {}),
     ...(brand ? { brand } : {}),
-    ...(size ? { size } : {})
+    ...(size ? { size } : {}),
+    ...(composition ? { composition } : {}),
+    ...(alternatives.length ? { alternativeSubcategories: alternatives } : {})
   }
 }
 
@@ -48,9 +56,14 @@ export async function findBatchDuplicates(garments: BatchGarment[], wardrobe: Ga
     const inWardrobe = await compareCutouts(cutoutOf(garment), possibleDuplicates(query, wardrobe, dismissed))
     const earlier = garments.slice(0, index)
       .filter((other) => ready(other) && !dismissed.has(other.id))
-      .map((other) => ({ other, score: duplicateScore(query, queries.get(other.id)!) }))
-      .filter((entry): entry is { other: BatchGarment; score: number } => entry.score !== undefined)
-    const alike = await Promise.all(earlier.map(async (entry) => await cutoutsMayMatch(cutoutOf(garment), cutoutOf(entry.other)) ? entry : undefined))
+      .flatMap((other) => {
+        const match = matchDuplicate(query, queries.get(other.id)!)
+        return match ? [{ other, ...match }] : []
+      })
+    const alike = await Promise.all(earlier.map(async (entry) => {
+      const { agree, similarity } = await compareTwoCutouts(cutoutOf(garment), cutoutOf(entry.other), entry.needsCutout)
+      return agree ? { other: entry.other, score: entry.score + similarity * 3 } : undefined
+    }))
     const inBatch = alike
       .filter((entry): entry is { other: BatchGarment; score: number } => Boolean(entry))
       .sort((left, right) => right.score - left.score)

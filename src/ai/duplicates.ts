@@ -2,8 +2,8 @@ import type { Garment } from '../types/domain'
 
 // «¿Ya la tienes?»: a garment being added that may already be in the wardrobe. Whole-photo similarity cannot tell
 // garments apart (batchGrouping.ts: two hoodies shot the same way score 0.95), so the match is on what the garment
-// is: the same type and colour, and nothing that contradicts it (another brand, size or pattern). When both have a
-// cut-out, the colours of the cut-outs are compared too. The user decides: it is a notice, never a block.
+// is: the same type and colour, and nothing that contradicts it (another brand, size, pattern or composition). When
+// both have a cut-out, the colours of the cut-outs are compared too. The user decides: it is a notice, never a block.
 
 /** What is known of the garment being added. */
 export interface DuplicateQuery {
@@ -13,12 +13,24 @@ export interface DuplicateQuery {
   pattern?: string
   brand?: string
   size?: string
+  /** «95 % algodón, 5 % elastano», as read on the label or typed. */
+  composition?: string
+  /**
+   * The other subcategories the model found likely («¿No es esto?»), while the type is still its suggestion: a
+   * garment of one of them may be this one, if everything else agrees.
+   */
+  alternativeSubcategories?: string[]
 }
 
 export interface PossibleDuplicate {
   garment: Garment
   /** Higher is more alike; only to order them. */
   score: number
+  /**
+   * The colour names share nothing (a dark grey read as black once and as grey the next): only a close look at both
+   * cut-outs can keep it (compareCutouts).
+   */
+  needsCutout?: boolean
 }
 
 /** At most this many are shown: more would be a list of the wardrobe, not a warning. */
@@ -29,41 +41,84 @@ const plain = (value: string | undefined) => (value ?? '').trim().toLocaleLowerC
 const brandKey = (value: string | undefined) => plain(value).replace(/[^a-z0-9]/g, '')
 const sizeKey = (value: string | undefined) => plain(value).replace(/\s+/g, '')
 
+/**
+ * A composition as fibres and percentages in a fixed order («algodon:95|elastano:5»), whatever the order or the
+ * spacing it was written with; empty unless it adds up to about 100 % (free text, or a label read in part).
+ */
+export function compositionKey(value: string | undefined): string {
+  const parts = new Map<string, number>()
+  for (const match of plain(value).matchAll(/(\d{1,3})\s*%\s*([a-z]{3,})|([a-z]{3,})\s*(\d{1,3})\s*%/g)) {
+    const fibre = match[2] ?? match[3]!
+    if (!parts.has(fibre)) parts.set(fibre, Number(match[1] ?? match[4]))
+  }
+  const total = [...parts.values()].reduce((sum, percent) => sum + percent, 0)
+  if (total < 95 || total > 100) return ''
+  return [...parts.entries()].sort(([left], [right]) => left.localeCompare(right)).map(([fibre, percent]) => `${fibre}:${percent}`).join('|')
+}
+
 /** Both known and different: then they are not the same garment. */
 function differ(left: string, right: string) {
   return Boolean(left && right && left !== right)
 }
 
 /**
- * How alike a garment (of the wardrobe, or another of the same batch) is to the one being added, or undefined when it cannot be the same one: another
- * category or subcategory, no main colour in common, or another brand, size or pattern.
+ * How alike a garment (of the wardrobe, or another of the same batch) is to the one being added, or undefined when it
+ * cannot be the same one: another category, another subcategory (unless the model found it likely too), another brand,
+ * size, pattern or composition. Without a main colour name in common it is only kept for the cut-outs to decide
+ * (`needsCutout`), and not when the subcategory was already an alternative: one doubt is enough.
  */
-export function duplicateScore(query: DuplicateQuery, garment: DuplicateQuery): number | undefined {
+export function matchDuplicate(query: DuplicateQuery, garment: DuplicateQuery): Omit<PossibleDuplicate, 'garment'> | undefined {
   if (garment.category !== query.category) return undefined
   const subcategory = plain(query.subcategory)
-  if (!subcategory || plain(garment.subcategory) !== subcategory) return undefined
+  const theirType = plain(garment.subcategory)
+  if (!subcategory || !theirType) return undefined
+  const alternative = theirType !== subcategory
+  if (alternative && !(query.alternativeSubcategories ?? []).map(plain).includes(theirType)
+    && !(garment.alternativeSubcategories ?? []).map(plain).includes(subcategory)) return undefined
+  if (differ(brandKey(query.brand), brandKey(garment.brand))) return undefined
+  if (differ(sizeKey(query.size), sizeKey(garment.size))) return undefined
+  if (differ(plain(query.pattern), plain(garment.pattern))) return undefined
+  if (differ(compositionKey(query.composition), compositionKey(garment.composition))) return undefined
   // The main colours (the first two): a third one is often a detail or what the cut-out left.
   const mine = query.colors.slice(0, 2).map(plain)
   const theirs = garment.colors.slice(0, 2).map(plain)
   const shared = mine.filter((color) => theirs.includes(color)).length
-  if (!shared) return undefined
-  if (differ(brandKey(query.brand), brandKey(garment.brand))) return undefined
-  if (differ(sizeKey(query.size), sizeKey(garment.size))) return undefined
-  if (differ(plain(query.pattern), plain(garment.pattern))) return undefined
+  if (!shared && (alternative || !mine.length || !theirs.length)) return undefined
   const same = (left: string, right: string) => Boolean(left && left === right)
-  return shared
-    + (mine.length === theirs.length && shared === mine.length ? 1 : 0)
+  const score = shared
+    + (shared && mine.length === theirs.length && shared === mine.length ? 1 : 0)
     + (same(brandKey(query.brand), brandKey(garment.brand)) ? 2 : 0)
     + (same(sizeKey(query.size), sizeKey(garment.size)) ? 1 : 0)
     + (same(plain(query.pattern), plain(garment.pattern)) ? 0.5 : 0)
+    // The same fibres in the same amounts is rare between two garments.
+    + (same(compositionKey(query.composition), compositionKey(garment.composition)) ? 2 : 0)
+    - (alternative ? 1 : 0)
+  return shared ? { score } : { score, needsCutout: true }
 }
 
-/** The garments of the wardrobe that may be this one, most alike first. */
+/** The score of matchDuplicate, or undefined when it cannot be the same garment or only the cut-outs could say. */
+export function duplicateScore(query: DuplicateQuery, garment: DuplicateQuery): number | undefined {
+  const match = matchDuplicate(query, garment)
+  return match && !match.needsCutout ? match.score : undefined
+}
+
+/** A garment of the wardrobe as a query: with the alternatives its analysis found, if its type is still the suggested one. */
+export function wardrobeQuery(garment: Garment): DuplicateQuery {
+  const suggestions = garment.analysis?.suggestions
+  const alternatives = suggestions && plain(suggestions.subcategory) === plain(garment.subcategory)
+    ? (suggestions.alternatives ?? []).filter((entry) => entry.category === garment.category && entry.subcategory).map((entry) => entry.subcategory)
+    : []
+  return alternatives.length ? { ...garment, alternativeSubcategories: alternatives } : garment
+}
+
+/** The garments of the wardrobe that may be this one, most alike first (those that need the cut-outs included). */
 export function possibleDuplicates(query: DuplicateQuery, wardrobe: Garment[], dismissed: ReadonlySet<string> = new Set()): PossibleDuplicate[] {
   return wardrobe
     .filter((garment) => !dismissed.has(garment.id))
-    .map((garment) => ({ garment, score: duplicateScore(query, garment) }))
-    .filter((entry): entry is PossibleDuplicate => entry.score !== undefined)
+    .flatMap((garment) => {
+      const match = matchDuplicate(query, wardrobeQuery(garment))
+      return match ? [{ garment, ...match }] : []
+    })
     .sort((left, right) => right.score - left.score || right.garment.updatedAt.localeCompare(left.garment.updatedAt))
 }
 
@@ -109,5 +164,59 @@ export function histogramSimilarity(left: Float32Array, right: Float32Array): nu
   return total
 }
 
+/** The mean colour of the opaque pixels in CIELAB (D65), [L, a, b]; undefined when there are none. */
+export function meanLab(rgba: ArrayLike<number>): [number, number, number] | undefined {
+  const linear = (value: number) => {
+    const channel = value / 255
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+  }
+  const f = (value: number) => value > 0.008856 ? Math.cbrt(value) : 7.787 * value + 16 / 116
+  let count = 0
+  let lightness = 0
+  let greenRed = 0
+  let blueYellow = 0
+  for (let index = 0; index + 3 < rgba.length; index += 4) {
+    if (rgba[index + 3]! < 128) continue
+    const red = linear(rgba[index]!)
+    const green = linear(rgba[index + 1]!)
+    const blue = linear(rgba[index + 2]!)
+    const x = f((0.4124 * red + 0.3576 * green + 0.1805 * blue) / 0.95047)
+    const y = f(0.2126 * red + 0.7152 * green + 0.0722 * blue)
+    const z = f((0.0193 * red + 0.1192 * green + 0.9505 * blue) / 1.08883)
+    lightness += 116 * y - 16
+    greenRed += 500 * (x - y)
+    blueYellow += 200 * (y - z)
+    count += 1
+  }
+  return count ? [lightness / count, greenRed / count, blueYellow / count] : undefined
+}
+
+/** Distance between two mean colours, with lightness at half weight: a photo in other light changes it most. */
+export function labDistance(left: [number, number, number], right: [number, number, number]): number {
+  return Math.hypot((left[0] - right[0]) / 2, left[1] - right[1], left[2] - right[2])
+}
+
+/** What a cut-out's colours are, for comparing it. */
+export interface CutoutColors {
+  histogram: Float32Array
+  lab: [number, number, number]
+}
+
 /** Below this the two cut-outs do not look alike, whatever their fields say. */
 export const MIN_CUTOUT_SIMILARITY = 0.4
+
+/**
+ * Two cut-outs whose colour names share nothing must look much alike to be the same garment. Measured on the example
+ * cut-outs, the dark grey and the black jumpers are 0.59 and 8.5 apart: not kept.
+ */
+export const CLOSE_CUTOUT_SIMILARITY = 0.7
+export const CLOSE_CUTOUT_DISTANCE = 6
+
+/** Whether two cut-outs may be the same garment, and how alike they are; `close` when the colour names did not agree. */
+export function cutoutsAgree(left: CutoutColors, right: CutoutColors, close = false): { agree: boolean; similarity: number } {
+  const similarity = histogramSimilarity(left.histogram, right.histogram)
+  const agree = close
+    ? similarity >= CLOSE_CUTOUT_SIMILARITY && labDistance(left.lab, right.lab) <= CLOSE_CUTOUT_DISTANCE
+    : similarity >= MIN_CUTOUT_SIMILARITY
+  return { agree, similarity }
+}

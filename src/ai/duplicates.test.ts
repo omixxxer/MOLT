@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Garment } from '../types/domain'
-import { colorHistogram, duplicateScore, histogramSimilarity, possibleDuplicates } from './duplicates'
+import { colorHistogram, compositionKey, cutoutsAgree, duplicateScore, histogramSimilarity, labDistance, matchDuplicate, meanLab, possibleDuplicates } from './duplicates'
 
 const garment = (id: string, fields: Partial<Garment> = {}): Garment => ({
   id, name: id, category: 'Parte superior', subcategory: 'Sudadera', colors: ['Gris'], seasons: [], styles: [], dressLevels: [],
@@ -17,9 +17,12 @@ describe('duplicateScore', () => {
   it('needs the same category, subcategory and a main colour in common', () => {
     expect(duplicateScore(query, garment('a', { category: 'Abrigo' }))).toBeUndefined()
     expect(duplicateScore(query, garment('a', { subcategory: 'Jersey' }))).toBeUndefined()
+    // Colour names that share nothing: only the cut-outs can keep it.
     expect(duplicateScore(query, garment('a', { colors: ['Negro'] }))).toBeUndefined()
+    expect(matchDuplicate(query, garment('a', { colors: ['Negro'] }))?.needsCutout).toBe(true)
     // A third colour is often a detail: it does not count.
     expect(duplicateScore(query, garment('a', { colors: ['Negro', 'Blanco', 'Gris'] }))).toBeUndefined()
+    expect(matchDuplicate(query, garment('a', { colors: [] }))).toBeUndefined()
     expect(duplicateScore({ ...query, subcategory: '' }, garment('a', { subcategory: '' }))).toBeUndefined()
   })
 
@@ -61,5 +64,59 @@ describe('colour histograms', () => {
     const blue = colorHistogram(pixels([30, 30, 200, 255], [230, 230, 230, 255]))!
     expect(histogramSimilarity(red, lighterRed)).toBeCloseTo(1)
     expect(histogramSimilarity(red, blue)).toBe(0)
+  })
+})
+
+describe('composition', () => {
+  it('reads the same composition however it is written, and nothing from free text', () => {
+    expect(compositionKey('95 % algodón, 5 % elastano')).toBe(compositionKey('ELASTANO 5% ALGODON 95%'))
+    expect(compositionKey('Algodón')).toBe('')
+    expect(compositionKey('60 % algodón')).toBe('')
+  })
+
+  it('tells garments apart with another composition and brings forward the same one', () => {
+    const cotton = { ...query, composition: '100 % algodón' }
+    expect(duplicateScore(cotton, garment('a', { composition: '80 % algodón, 20 % poliéster' }))).toBeUndefined()
+    expect(duplicateScore(cotton, garment('a', { composition: 'Algodón 100%' }))!).toBeGreaterThan(duplicateScore(cotton, garment('a'))!)
+  })
+})
+
+describe('alternative subcategories', () => {
+  it('matches a type the model also found likely, below the same type', () => {
+    const doubtful = { ...query, alternativeSubcategories: ['Jersey'] }
+    const jumper = duplicateScore(doubtful, garment('a', { subcategory: 'Jersey' }))
+    expect(jumper).toBeDefined()
+    expect(jumper!).toBeLessThan(duplicateScore(doubtful, garment('a'))!)
+    expect(duplicateScore(doubtful, garment('a', { subcategory: 'Camiseta' }))).toBeUndefined()
+    // One doubt is enough: another type and other colour names are not offered.
+    expect(matchDuplicate(doubtful, garment('a', { subcategory: 'Jersey', colors: ['Negro'] }))).toBeUndefined()
+  })
+
+  it('uses the alternatives a saved garment was analysed with, while its type is still the suggested one', () => {
+    const analysis = {
+      modelId: 'm', modelVersion: 'v', analyzedAt: '', confidenceByAttribute: {}, sourcesByAttribute: {}, unknownAttributes: [], correctedAttributes: [],
+      suggestions: { category: 'Parte superior' as const, subcategory: 'Jersey', colors: ['Gris'], alternatives: [{ category: 'Parte superior' as const, subcategory: 'Sudadera', score: 0.3 }] }
+    }
+    expect(possibleDuplicates(query, [garment('a', { subcategory: 'Jersey', analysis })])).toHaveLength(1)
+    expect(possibleDuplicates(query, [garment('a', { subcategory: 'Camisa', analysis })])).toHaveLength(0)
+  })
+})
+
+describe('mean colour of a cut-out', () => {
+  const pixels = (...colors: Array<[number, number, number, number]>) => new Uint8ClampedArray(colors.flat())
+
+  it('measures only opaque pixels, with white near 100 and black near 0', () => {
+    expect(meanLab(pixels([255, 255, 255, 255], [0, 0, 0, 0]))![0]).toBeCloseTo(100, 0)
+    expect(meanLab(pixels([0, 0, 0, 255]))![0]).toBeCloseTo(0, 0)
+    expect(meanLab(pixels([0, 0, 0, 0]))).toBeUndefined()
+    expect(labDistance([50, 0, 0], [40, 0, 0])).toBe(5)
+  })
+
+  it('asks much more of two cut-outs whose colour names disagree', () => {
+    const grey = { histogram: colorHistogram(pixels([60, 60, 60, 255]))!, lab: meanLab(pixels([60, 60, 60, 255]))! }
+    const darker = { histogram: colorHistogram(pixels([50, 50, 50, 255]))!, lab: meanLab(pixels([50, 50, 50, 255]))! }
+    const black = { histogram: colorHistogram(pixels([20, 20, 20, 255]))!, lab: meanLab(pixels([20, 20, 20, 255]))! }
+    expect(cutoutsAgree(grey, darker, true).agree).toBe(true)
+    expect(cutoutsAgree(grey, black, true).agree).toBe(false)
   })
 })

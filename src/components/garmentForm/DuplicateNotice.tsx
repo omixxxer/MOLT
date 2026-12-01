@@ -9,11 +9,17 @@ import { GarmentThumbnail } from '../GarmentPhoto'
  * have finished, so the notice does not come and go while they work). Those in `dismissed` are left out.
  */
 export function usePossibleDuplicates(query: DuplicateQuery, cutout: Blob | undefined, wardrobe: Garment[] | undefined, ready: boolean, dismissed: ReadonlySet<string>): PossibleDuplicate[] {
-  const { category, subcategory, pattern, brand, size } = query
+  const { category, subcategory, pattern, brand, size, composition } = query
   const colorKey = query.colors.join('|')
+  const alternativeKey = (query.alternativeSubcategories ?? []).join('|')
   const candidates = useMemo(
-    () => ready && wardrobe?.length ? possibleDuplicates({ category, subcategory, colors: colorKey ? colorKey.split('|') : [], pattern, brand, size }, wardrobe, dismissed) : [],
-    [ready, wardrobe, dismissed, category, subcategory, colorKey, pattern, brand, size]
+    () => ready && wardrobe?.length
+      ? possibleDuplicates({
+          category, subcategory, colors: colorKey ? colorKey.split('|') : [], pattern, brand, size, composition,
+          ...(alternativeKey ? { alternativeSubcategories: alternativeKey.split('|') } : {})
+        }, wardrobe, dismissed)
+      : [],
+    [ready, wardrobe, dismissed, category, subcategory, colorKey, pattern, brand, size, composition, alternativeKey]
   )
   const [shown, setShown] = useState<PossibleDuplicate[]>([])
   useEffect(() => {
