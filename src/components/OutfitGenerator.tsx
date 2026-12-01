@@ -1,3 +1,4 @@
+import EmptyState from './EmptyState'
 import { useCallback, useEffect, useState } from 'react'
 import { DemoButton } from './demo/DemoMode'
 import { Add01Icon, ArrowLeft01Icon } from '@hugeicons/core-free-icons'
@@ -104,13 +105,13 @@ export default function OutfitGenerator({ garments, onAvailabilityChange, onAddG
 
       {error && <p className="form-error" role="alert">{error}</p>}
       {garments.length === 0 ? (
-        <section className="empty-state">
-          <div className="empty-mark" aria-hidden="true">✳</div>
-          <h2>Primero, tu armario.</h2>
-          <p>Los outfits se crean con tus propias prendas. Añade al menos una parte de arriba y una de abajo.</p>
-          {onAddGarments && <button className="button button-dark" type="button" onClick={onAddGarments}>Añadir prendas</button>}
-          <DemoButton className="studio-link" />
-        </section>
+        <EmptyState
+          page="outfits"
+          title="Outfits con tu propia ropa."
+          text="Molt combina tus prendas según el plan y el tiempo que hace. Para empezar, añade al menos una parte de arriba y una de abajo."
+          actions={onAddGarments && <button className="button button-dark" type="button" onClick={onAddGarments}>Añadir prendas</button>}
+          links={<DemoButton className="studio-link" />}
+        />
       ) : !ready ? null : (
         <>
           {view === 'saved' && <SavedOutfits garments={garments} data={data} onChanged={reload} onOpen={openOutfit} onCreate={createOutfit} />}

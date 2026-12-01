@@ -48,6 +48,15 @@ vi.mock('../db/imageProcessing', () => ({
   })
 }))
 
+/** «Añadir una prenda» in an empty wardrobe, «＋ Añadir prendas» in the heading once there are garments. */
+const addGarment = /^(＋ )?añadir (una )?prendas?$/i
+
+const plainGarment = (id: string, name: string) => ({
+  id, name, category: 'Parte superior' as const, subcategory: 'Camisa', colors: [], seasons: [], styles: [],
+  dressLevels: [], role: 'Top' as const, width: 10, height: 10,
+  confirmedAttributes: [], suggestedAttributes: [], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z'
+})
+
 async function renderInWardrobe() {
   render(<App />)
   await userEvent.setup().click(await screen.findByRole('link', { name: /Armario/ }))
@@ -100,7 +109,7 @@ describe('wardrobe flow', () => {
     expect(navigation).toHaveTextContent('Inicio')
     expect(navigation).toHaveTextContent('Historial')
     expect(navigation).not.toHaveTextContent('Añadir')
-    await user.click(await screen.findByRole('button', { name: /añadir prenda/i }))
+    await user.click(await screen.findByRole('button', { name: addGarment }))
     expect(screen.getByRole('heading', { name: /añadir prenda/i })).toBeInTheDocument()
   })
 
@@ -121,7 +130,7 @@ describe('wardrobe flow', () => {
     const user = userEvent.setup()
     await renderInWardrobe()
 
-    await user.click(await screen.findByRole('button', { name: /añadir prenda/i }))
+    await user.click(await screen.findByRole('button', { name: addGarment }))
     await user.upload(
       await screen.findByLabelText('Seleccionar fotografía de la prenda'),
       new File(['image-bytes'], 'sportswear.png', { type: 'image/png' })
@@ -162,7 +171,7 @@ describe('wardrobe flow', () => {
     const user = userEvent.setup()
     await renderInWardrobe()
 
-    await user.click(await screen.findByRole('button', { name: /añadir prenda/i }))
+    await user.click(await screen.findByRole('button', { name: addGarment }))
     // Before the first photo there is only the place to add it: the fields come with something to review.
     const upload = await screen.findByLabelText('Seleccionar fotografía de la prenda')
     expect(screen.queryByPlaceholderText('p. ej. Camiseta azul · Marca')).not.toBeInTheDocument()
@@ -244,7 +253,7 @@ describe('wardrobe flow', () => {
     const user = userEvent.setup()
     await renderInWardrobe()
 
-    await user.click(await screen.findByRole('button', { name: /añadir prenda/i }))
+    await user.click(await screen.findByRole('button', { name: addGarment }))
     const upload = await screen.findByLabelText('Seleccionar fotografía de la prenda')
     const photos = [
       new File(['front'], 'camisa-frente.png', { type: 'image/png' }),
@@ -300,7 +309,7 @@ describe('wardrobe flow', () => {
     const user = userEvent.setup()
     await renderInWardrobe()
 
-    await user.click(await screen.findByRole('button', { name: /añadir prenda/i }))
+    await user.click(await screen.findByRole('button', { name: addGarment }))
     await user.upload(await screen.findByLabelText('Seleccionar fotografía de la prenda'), new File(['shoe'], 'zapatilla.png', { type: 'image/png' }))
     const label = new File(['label'], 'etiqueta.png', { type: 'image/png' })
     await user.upload(screen.getByLabelText('Seleccionar fotos de la etiqueta'), label)
@@ -351,7 +360,7 @@ describe('wardrobe flow', () => {
     const user = userEvent.setup()
     await renderInWardrobe()
 
-    await user.click(await screen.findByRole('button', { name: /añadir prenda/i }))
+    await user.click(await screen.findByRole('button', { name: addGarment }))
     const garment = new File(['front'], 'camiseta.png', { type: 'image/png' })
     const label = new File(['label'], 'etiqueta.png', { type: 'image/png' })
     await user.upload(await screen.findByLabelText('Seleccionar fotografía de la prenda'), [garment, label])
@@ -373,7 +382,7 @@ describe('wardrobe flow', () => {
   it('keeps the usable photos when one of those chosen is too large', async () => {
     const user = userEvent.setup()
     await renderInWardrobe()
-    await user.click(await screen.findByRole('button', { name: /añadir prenda/i }))
+    await user.click(await screen.findByRole('button', { name: addGarment }))
 
     const tooLarge = new File(['big'], 'grande.jpg', { type: 'image/jpeg' })
     Object.defineProperty(tooLarge, 'size', { value: 26 * 1024 * 1024 })
@@ -406,7 +415,7 @@ describe('wardrobe flow', () => {
     const user = userEvent.setup()
     await renderInWardrobe()
 
-    await user.click(await screen.findByRole('button', { name: /añadir prenda/i }))
+    await user.click(await screen.findByRole('button', { name: addGarment }))
     await user.upload(await screen.findByLabelText('Seleccionar fotografía de la prenda'), new File(['tee'], 'camiseta.png', { type: 'image/png' }))
     await user.type(screen.getByLabelText('Marca'), 'Zara')
     await user.type(screen.getByLabelText('Talla'), 'S')
@@ -464,7 +473,21 @@ describe('wardrobe flow', () => {
     expect(await screen.findByText('No encontramos esa prenda.')).toBeInTheDocument()
   })
 
+  it('empty, offers both ways to add, a guided tour and a backup, without the heading button', async () => {
+    const user = userEvent.setup()
+    await renderInWardrobe()
+    expect(await screen.findByRole('heading', { name: 'Tu armario empieza aquí.' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '＋ Añadir prendas' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Añadir varias de golpe' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Añadir una prenda' })).toBeInTheDocument()
+    const chooser = screen.getByLabelText('Seleccionar copia del armario')
+    const click = vi.spyOn(chooser, 'click')
+    await user.click(screen.getByRole('button', { name: /Importa tu copia/ }))
+    expect(click).toHaveBeenCalled()
+  })
+
   it('has one button to add garments, which opens the way used last', async () => {
+    await database.garments.add(plainGarment('one', 'Camisa'))
     const user = userEvent.setup()
     await renderInWardrobe()
     expect(screen.queryByRole('button', { name: 'Añadir varias' })).not.toBeInTheDocument()
@@ -492,7 +515,7 @@ describe('wardrobe flow', () => {
     })
     const user = userEvent.setup()
     await renderInWardrobe()
-    await user.click(await screen.findByRole('button', { name: /añadir prenda/i }))
+    await user.click(await screen.findByRole('button', { name: addGarment }))
     const upload = await screen.findByLabelText('Seleccionar fotografía de la prenda')
 
     // Two photos 10 s apart: one garment, nothing is said.
@@ -523,7 +546,7 @@ describe('wardrobe flow', () => {
     vi.mocked(analyzeGarmentImage).mockResolvedValue(shirt)
     const user = userEvent.setup()
     await renderInWardrobe()
-    await user.click(await screen.findByRole('button', { name: /añadir prenda/i }))
+    await user.click(await screen.findByRole('button', { name: addGarment }))
     await user.upload(await screen.findByLabelText('Seleccionar fotografía de la prenda'), new File(['a'], 'a.jpg', { type: 'image/jpeg' }))
     const subcategory = await screen.findByRole('combobox', { name: /Subcategoría/ })
     await waitFor(() => expect(subcategory).toHaveValue('Camisa'))
@@ -549,7 +572,7 @@ describe('wardrobe flow', () => {
     })
     const user = userEvent.setup()
     await renderInWardrobe()
-    await user.click(await screen.findByRole('button', { name: /añadir prenda/i }))
+    await user.click(await screen.findByRole('button', { name: addGarment }))
     expect(await screen.findByText(/Cópiala y pégala aquí \(Ctrl\+V\)/)).toBeInTheDocument()
 
     const image = new File(['png'], 'image.png', { type: 'image/png' })
@@ -574,7 +597,7 @@ describe('wardrobe flow', () => {
     vi.mocked(analyzeGarmentImage).mockResolvedValue(analysis('Parte superior', 'Sudadera con capucha'))
     const user = userEvent.setup()
     await renderInWardrobe()
-    await user.click(await screen.findByRole('button', { name: /añadir prenda/i }))
+    await user.click(await screen.findByRole('button', { name: addGarment }))
     await user.upload(await screen.findByLabelText('Seleccionar fotografía de la prenda'), new File(['a'], 'a.jpg', { type: 'image/jpeg' }))
     await waitFor(() => expect(screen.getByPlaceholderText('p. ej. Camiseta azul · Marca')).toHaveValue('Sudadera con capucha negra'))
     await user.click(screen.getByRole('button', { name: /guardar prenda/i }))
@@ -615,7 +638,7 @@ describe('wardrobe flow', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const user = userEvent.setup()
     await renderInWardrobe()
-    await user.click(await screen.findByRole('button', { name: /añadir prenda/i }))
+    await user.click(await screen.findByRole('button', { name: addGarment }))
 
     await user.upload(await screen.findByLabelText('Seleccionar fotografía de la prenda'), new File(['a'], 'a.jpg', { type: 'image/jpeg' }))
     expect(await screen.findByText('Quitando el fondo, en curso')).toBeInTheDocument()
@@ -630,7 +653,7 @@ describe('wardrobe flow', () => {
   it('offers the three ways of adding garments as tabs', async () => {
     const user = userEvent.setup()
     await renderInWardrobe()
-    await user.click(await screen.findByRole('button', { name: /añadir prenda/i }))
+    await user.click(await screen.findByRole('button', { name: addGarment }))
     await user.click(screen.getByRole('button', { name: 'Varias prendas' }))
     expect(await screen.findByRole('heading', { name: /añadir varias prendas/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Varias prendas' })).toHaveAttribute('aria-pressed', 'true')

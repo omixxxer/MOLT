@@ -1,3 +1,4 @@
+import EmptyState from '../components/EmptyState'
 import { Search01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react'
@@ -296,7 +297,7 @@ function App() {
           {page === 'wardrobe' && (
             <section aria-labelledby="wardrobe-title">
               <WardrobeData garments={garments} onImported={afterImport} drive={drive}>
-                {({ menu, notices }) => <>
+                {({ menu, notices, chooseBackup }) => <>
               <div className="page-heading">
                 <div>
                                     <h1 id="wardrobe-title">Armario<span>.</span></h1>
@@ -304,11 +305,27 @@ function App() {
                 </div>
                 <div className="page-actions">
                   {menu}
-                  <StarButton onClick={() => setPage(lastAddPage())}>＋ Añadir prendas</StarButton>
+                  {/* With nothing yet, the empty wardrobe below offers both ways to add, as the main action. */}
+                  {(loading || garments.length > 0) && <StarButton onClick={() => setPage(lastAddPage())}>＋ Añadir prendas</StarButton>}
                 </div>
               </div>
               {notices}
               {lookMessage && <p className="export-note" role="status">{lookMessage}</p>}
+              {!loading && garments.length === 0 && (
+                <EmptyState
+                  page="armario"
+                  title="Tu armario empieza aquí."
+                  text="Haz fotos a tus prendas: Molt las reconoce y les quita el fondo. Puedes añadirlas de una en una o todas de golpe."
+                  actions={<>
+                    <button className="button button-dark" type="button" onClick={() => setPage('batch')}>Añadir varias de golpe</button>
+                    <button className="button button-outline" type="button" onClick={() => setPage('add')}>Añadir una prenda</button>
+                  </>}
+                  links={<>
+                    <DemoButton className="studio-link" />
+                    {chooseBackup && <button type="button" className="studio-link" onClick={chooseBackup}>¿Vienes de otro dispositivo? Importa tu copia</button>}
+                  </>}
+                />
+              )}
                 </>}
               </WardrobeData>
 
@@ -333,20 +350,10 @@ function App() {
 
               {loading ? (
                 <div className="loading-state"><LatticeLoader label="Abriendo tu armario" pattern="ripple" fontSize={13} showTimer={false} /></div>
-              ) : visibleGarments.length === 0 ? (
-                <section className="empty-state">
-                  <div className="empty-mark" aria-hidden="true">✳</div>
-                  <h2>{garments.length === 0 ? 'Tu armario empieza aquí.' : 'No encontramos esa prenda.'}</h2>
-                  <p>{garments.length === 0
-                    ? 'Haz fotos a tus prendas y Molt las reconoce y les quita el fondo. Puedes añadirlas de una en una o todas de golpe.'
-                    : 'Cambia el texto o la categoría para ver más resultados.'}</p>
-                  {garments.length === 0 && (
-                    <div className="empty-actions">
-                      <button className="button button-dark" type="button" onClick={() => setPage('batch')}>Añadir varias de golpe</button>
-                      <button className="button button-outline" type="button" onClick={() => setPage('add')}>Añadir una prenda</button>
-                      <DemoButton className="studio-link" />
-                    </div>
-                  )}
+              ) : garments.length === 0 ? null : visibleGarments.length === 0 ? (
+                <section className="empty-state empty-search">
+                  <h2>No encontramos esa prenda.</h2>
+                  <p>Cambia el texto o la categoría para ver más resultados.</p>
                 </section>
               ) : (
                 <ul className="garment-grid">

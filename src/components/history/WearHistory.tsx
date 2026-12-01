@@ -1,3 +1,4 @@
+import EmptyState from '../EmptyState'
 import { useCallback, useEffect, useState } from 'react'
 import { DemoButton } from '../demo/DemoMode'
 import type { WearEntry } from '../../stats/wardrobeStats'
@@ -38,13 +39,13 @@ export default function WearHistory({ garments, onAddGarments, onCreateOutfit, o
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       {garments.length === 0 ? (
-        <section className="empty-state">
-          <div className="empty-mark" aria-hidden="true">✳</div>
-          <h2>Primero, tu armario.</h2>
-          <p>Aquí verás lo que llevas cada día y cuánto usas cada prenda.</p>
-          <button className="button button-dark" type="button" onClick={onAddGarments}>Añadir prendas</button>
-          <DemoButton className="studio-link" />
-        </section>
+        <EmptyState
+          page="historial"
+          title="Cada día, lo que llevas."
+          text="Apunta tus outfits y verás qué prendas usas más, cuáles olvidas y cuánto te cuesta cada puesta. Empieza por añadir tu ropa."
+          actions={<button className="button button-dark" type="button" onClick={onAddGarments}>Añadir prendas</button>}
+          links={<DemoButton className="studio-link" />}
+        />
       ) : history && (view === 'calendar'
         ? <WearCalendar garments={garments} outfits={history.outfits} entries={history.entries} onChanged={reload} onCreateOutfit={onCreateOutfit} />
         : <WardrobeStatsView garments={garments} entries={history.entries} onOpenGarment={onOpenGarment} />)}

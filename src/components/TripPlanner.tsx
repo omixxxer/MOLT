@@ -1,3 +1,4 @@
+import EmptyState from './EmptyState'
 import { useCallback, useEffect, useState } from 'react'
 import { DemoButton } from './demo/DemoMode'
 import { Add01Icon, ArrowLeft01Icon } from '@hugeicons/core-free-icons'
@@ -91,13 +92,13 @@ export default function TripPlanner({ garments, onAvailabilityChange, onAddGarme
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       {!garments.length ? (
-        <section className="empty-state">
-          <div className="empty-mark" aria-hidden="true">▣</div>
-          <h2>Primero, tu armario.</h2>
-          <p>La maleta se prepara con tus propias prendas. Añádelas y vuelve aquí.</p>
-          {onAddGarments && <button className="button button-dark" type="button" onClick={onAddGarments}>Añadir prendas</button>}
-          <DemoButton className="studio-link" />
-        </section>
+        <EmptyState
+          page="maleta"
+          title="La maleta, con lo que ya tienes."
+          text="Molt reparte un outfit por día con tus prendas y el tiempo del destino. Añade tu ropa y vuelve aquí."
+          actions={onAddGarments && <button className="button button-dark" type="button" onClick={onAddGarments}>Añadir prendas</button>}
+          links={<DemoButton className="studio-link" />}
+        />
       ) : trips && <>
         {back}
         {openId === undefined && (
