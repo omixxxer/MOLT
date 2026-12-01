@@ -15,8 +15,11 @@ interface WardrobeDataProps {
   /** Called after an import so the wardrobe is read again. */
   onImported: () => Promise<unknown>
   drive: DriveSync
-  /** Places the menu (next to the other page actions) and the notices (below the heading). */
-  children: (parts: { menu: ReactNode; notices: ReactNode }) => ReactNode
+  /**
+   * Places the menu (next to the other page actions) and the notices (below the heading). `chooseBackup` opens the
+   * same file chooser as «Importar copia», for the empty wardrobe (undefined in the example wardrobe).
+   */
+  children: (parts: { menu: ReactNode; notices: ReactNode; chooseBackup?: () => void }) => ReactNode
 }
 
 function download(file: Blob, name: string) {
@@ -351,5 +354,5 @@ export default function WardrobeData({ garments, onImported, drive, children }: 
 
   // In the example there is nothing to keep: no copies, no Drive, no imports into data that is deleted on leaving.
   if (isDemo()) return children({ menu: null, notices: null })
-  return children({ menu: menuElement, notices })
+  return children({ menu: menuElement, notices, chooseBackup: busy ? undefined : () => fileInput.current?.click() })
 }

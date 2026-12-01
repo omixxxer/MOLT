@@ -192,6 +192,11 @@ h1, h2, p { margin-top: 0; }
 .garment-card-details { overflow: hidden; margin-left: 3px; opacity: .78; text-overflow: ellipsis; white-space: nowrap; }
 .color-dot { flex: none; display: inline-block; width: 12px; height: 12px; border: 1px solid var(--line); border-radius: 50%; }
 .empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; }
+/* Under the actions: the guided tour and, in an empty wardrobe, importing a backup. */
+.empty-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 18px; margin-top: 16px; }
+.empty-links .studio-link { margin: 0; }
+.empty-mark .pill-nav__icon--luggage { width: 1em; height: 1em; }
+.empty-search { min-height: 240px; }
 
 /* The ways of adding garments, as tabs. */
 .add-modes { display: inline-flex; max-width: 100%; margin: 16px 0 24px; padding: 3px; overflow-x: auto; border-radius: 9px; background: var(--soft-surface); scrollbar-width: none; }
@@ -449,6 +454,9 @@ button.photo-stage-pill { text-decoration: underline; }
   .desktop-add { display: none; }
   .empty-state, .coming-soon { min-height: 340px; padding: 22px 8px; }
   .empty-state h2, .coming-soon h2 { font-size: 23px; }
+  .empty-actions { flex-direction: column; width: min(100%, 300px); }
+  .empty-actions .button { width: 100%; }
+  .empty-links { flex-direction: column; gap: 10px; }
   .form-screen > .page-intro { margin-bottom: 22px; }
   .form-grid { gap: 13px 9px; }
   /* 16 px: iOS zooms the page when focusing anything smaller. */
