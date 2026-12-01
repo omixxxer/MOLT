@@ -1,3 +1,4 @@
+import { SURE_CATEGORY, SURE_SUBCATEGORY } from '../../ai/confidence'
 import { useSyncExternalStore } from 'react'
 import { addPhoto, isLabelPhoto, type PhotoGroup } from '../../ai/batchGrouping'
 import { analyzeGarmentImage, labelSize, type ClothingAnalysisSuggestion, type LabelReading } from '../../ai/clothingAnalyzer'
@@ -102,10 +103,6 @@ export function garmentLabel(garment: BatchGarment): LabelReading | undefined {
 export function garmentSize(garment: BatchGarment) {
   return labelSize(garmentLabel(garment), garment.category as GarmentCategory)
 }
-
-/** Calibrated scores: below these the model is wrong often enough to be worth a look. */
-const SURE_CATEGORY = 0.7
-const SURE_SUBCATEGORY = 0.5
 
 /**
  * Why a garment is worth checking, in the user's words; empty when nothing looks doubtful. With a hundred

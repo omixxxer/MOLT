@@ -268,17 +268,24 @@ button.photo-stage-pill { text-decoration: underline; }
 .analysis-main { font-family: var(--serif); font-size: 27px; line-height: 1.15; }
 .analysis-meta, .analysis-progress, .analysis-info { color: var(--ink); font-size: var(--text-label); line-height: 1.5; }
 .analysis-info small { opacity: .75; }
+/* «No está seguro: revísalo»: the card asks for a look. */
+.analysis-card[data-check] { box-shadow: inset 3px 0 0 var(--lavender); }
+.analysis-card[data-check] .analysis-confidence { font-weight: 650; }
 .analysis-alternatives { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .analysis-alternatives > span { margin-right: 2px; color: var(--ink); font-size: var(--text-label); font-weight: 650; }
 .analysis-alternatives button { min-height: 30px; padding: 0 11px; border: 1px solid var(--mist); border-radius: 15px; color: var(--ink); background: var(--white); font-size: var(--text-label); }
-.analysis-alternatives button small { margin-left: 3px; opacity: .7; }
 .analysis-alternatives button:hover { border-color: var(--lavender-soft); background: var(--lavender-soft); }
 .analysis-links { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 16px; font-size: var(--text-label); }
 .analysis-links > button { padding: 0; border: 0; background: transparent; font-size: var(--text-label); text-decoration: underline; }
 .analysis-links > button:disabled { cursor: default; opacity: .6; }
-.analysis-details { flex: 1 1 200px; color: var(--ink); line-height: 1.6; }
-.analysis-details summary { width: fit-content; margin-left: auto; cursor: pointer; }
-.analysis-details p { margin: 8px 0 0; }
+.analysis-links > .analysis-help-link { margin-left: auto; }
+.analysis-help { width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow: auto; }
+.analysis-help-body { display: grid; gap: 12px; font-size: var(--text-label); line-height: 1.55; }
+.analysis-help-body p, .analysis-help-body dl { margin: 0; }
+.analysis-help-body dl { display: grid; gap: 10px; }
+.analysis-help-body dt { font-weight: 650; }
+.analysis-help-body dd { margin: 2px 0 0; }
+.analysis-help-note { opacity: .8; }
 .analysis-read { display: grid; gap: 4px; width: 100%; margin: 0; }
 .analysis-read > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; font-size: var(--text-label); line-height: 1.4; }
 .analysis-read dt { font-weight: 650; }
@@ -315,6 +322,8 @@ button.photo-stage-pill { text-decoration: underline; }
 .moved-label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--lavender); border-radius: 8px; background: var(--soft-surface); font-size: var(--text-label); line-height: 1.5; }
 .moved-label button { flex: none; min-height: 32px; padding: 0 12px; border: 1px solid var(--mist); border-radius: 16px; background: var(--white); font-size: var(--text-label); font-weight: 650; }
 .moved-label button:hover { background: var(--mist); }
+.crop-hint-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.moved-label .crop-hint-dismiss { border-color: transparent; background: transparent; font-weight: 500; text-decoration: underline; }
 .detail-photo-list > button.label-thumb { border-style: dashed; }
 
 .form-section { min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -1684,11 +1693,7 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .saved-back-title { overflow-wrap: anywhere; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .saved-foot .saved-meta { overflow-wrap: anywhere; }
 
-/* Photos from a shop: «Pegar imagen» next to «Elegir fotos», a line saying how (paste or drag from its tab), and in the
-   form the mark «De una tienda o de internet», which keeps the garment out of the training export. */
+/* Photos from a shop: «Pegar imagen» next to «Elegir fotos» and a line saying how (paste or drag from its tab). */
 .photo-paste { display: inline-flex; align-items: center; gap: 6px; }
 .photo-drop-web { max-width: 34ch; line-height: 1.4; }
-.web-photo { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); font-size: var(--text-label); font-weight: 650; cursor: pointer; }
-.web-photo input { flex: none; width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--ink); }
-.web-photo small { display: block; margin-top: 1px; font-weight: 400; opacity: .75; }
 .batch-web { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; margin: 0; font-size: var(--text-body); text-align: center; }
