@@ -61,6 +61,8 @@ interface ModelDescription {
   bytes: number
   /** Patch segmentation head (vesta_ml.segment), in models exported with --segmentation. */
   segmentation?: { output: string; classes: string[]; grid: number }
+  /** What the backbone saw (CLS + mean of the patches), in models exported with it: the fingerprint of a garment. */
+  features?: { output: string; size: number }
 }
 
 interface NormalizedImage {
@@ -87,10 +89,12 @@ interface RankedPair {
 }
 
 type Classifier = (image: Blob) => Promise<Classification>
+/** A cut-out's features, normalised to length 1; undefined with a model exported without them. */
+type Fingerprinter = (cutout: Blob) => Promise<Float32Array | undefined>
 type ImageNormalizer = (image: Blob) => Promise<NormalizedImage>
 type TextReader = (image: Blob) => Promise<TextLine[]>
 
-let classifierPromise: Promise<Classifier> | undefined
+let classifierPromise: Promise<{ classify: Classifier; fingerprint: Fingerprinter }> | undefined
 
 const categoryLabels = new Map(taxonomy.categories.map((entry) => [entry.id, entry.label as GarmentCategory]))
 
@@ -161,11 +165,16 @@ async function normalizeImage(image: Blob): Promise<NormalizedImage> {
   }
 }
 
-/** Same as ml/vesta_ml/features.preprocess: letterbox on the mean colour, then ImageNet normalisation, CHW. */
-async function preprocess(image: Blob, settings: ModelDescription['preprocessing']): Promise<Float32Array> {
+/**
+ * Same as ml/vesta_ml/features.preprocess: letterbox on the mean colour, then ImageNet normalisation, CHW. With `crop`
+ * only the part of the image that is not transparent, so a cut-out fills the square whatever margin it was saved with.
+ */
+async function preprocess(image: Blob, settings: ModelDescription['preprocessing'], crop = false): Promise<Float32Array> {
   const size = settings.inputSize
   const bitmap = await createImageBitmap(image, { imageOrientation: 'from-image' })
   try {
+    const box = crop ? opaqueBox(bitmap) : undefined
+    if (crop && !box) throw new Error('El recorte está vacío.')
     const canvas = document.createElement('canvas')
     canvas.width = size
     canvas.height = size
@@ -174,11 +183,12 @@ async function preprocess(image: Blob, settings: ModelDescription['preprocessing
     const [red, green, blue] = settings.padColor
     context.fillStyle = `rgb(${red}, ${green}, ${blue})`
     context.fillRect(0, 0, size, size)
-    const scale = size / Math.max(bitmap.width, bitmap.height)
-    const width = Math.max(1, Math.round(bitmap.width * scale))
-    const height = Math.max(1, Math.round(bitmap.height * scale))
+    const { x, y, width: sourceWidth, height: sourceHeight } = box ?? { x: 0, y: 0, width: bitmap.width, height: bitmap.height }
+    const scale = size / Math.max(sourceWidth, sourceHeight)
+    const width = Math.max(1, Math.round(sourceWidth * scale))
+    const height = Math.max(1, Math.round(sourceHeight * scale))
     context.imageSmoothingQuality = 'high'
-    context.drawImage(bitmap, Math.floor((size - width) / 2), Math.floor((size - height) / 2), width, height)
+    context.drawImage(bitmap, x, y, sourceWidth, sourceHeight, Math.floor((size - width) / 2), Math.floor((size - height) / 2), width, height)
     const { data } = context.getImageData(0, 0, size, size)
     const pixels = new Float32Array(3 * size * size)
     for (let index = 0; index < size * size; index += 1) {
@@ -190,6 +200,28 @@ async function preprocess(image: Blob, settings: ModelDescription['preprocessing
   } finally {
     bitmap.close()
   }
+}
+
+/** The smallest box holding every pixel at least half opaque, or undefined when there is none. */
+function opaqueBox(bitmap: ImageBitmap): { x: number; y: number; width: number; height: number } | undefined {
+  const canvas = document.createElement('canvas')
+  canvas.width = bitmap.width
+  canvas.height = bitmap.height
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+  if (!context) return undefined
+  context.drawImage(bitmap, 0, 0)
+  const { data, width, height } = context.getImageData(0, 0, bitmap.width, bitmap.height)
+  let [left, top, right, bottom] = [width, height, -1, -1]
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (data[(y * width + x) * 4 + 3]! < 128) continue
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+      top = Math.min(top, y)
+      bottom = Math.max(bottom, y)
+    }
+  }
+  return right < 0 ? undefined : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 }
 }
 
 function softmax(logits: ArrayLike<number>, temperature = 1): number[] {
@@ -223,18 +255,33 @@ async function loadDescription(): Promise<ModelDescription> {
   return description
 }
 
-async function loadClassifier(): Promise<Classifier> {
+async function loadClassifier(): Promise<{ classify: Classifier; fingerprint: Fingerprinter }> {
   if (!classifierPromise) {
-    const pending = (async (): Promise<Classifier> => {
+    const pending = (async () => {
       const [ort, description] = await Promise.all([loadOrt(), loadDescription()])
       // Cached by name and size, so a new export is downloaded again.
       const model = await fetchModelFile(`${MODEL_BASE}${description.file}?v=${description.name}-${description.bytes}`)
       const session = await withAiTimeout(() => ort.InferenceSession.create(model, { executionProviders: ['wasm'] }))
       const heads = description.heads.filter((head) => !head.multiLabel)
       const size = description.preprocessing.inputSize
-      return async (image) => {
-        const pixels = await preprocess(image, description.preprocessing)
-        const outputs = await withAiTimeout(() => session.run({ [description.input]: new ort.Tensor('float32', pixels, [1, 3, size, size]) }))
+      // One run at a time: «Varias prendas» analyses a garment while it compares the cut-outs of others.
+      let queue: Promise<unknown> = Promise.resolve()
+      const run = (pixels: Float32Array) => {
+        const next = queue.then(() => withAiTimeout(() => session.run({ [description.input]: new ort.Tensor('float32', pixels, [1, 3, size, size]) })))
+        queue = next.catch(() => undefined)
+        return next
+      }
+      const fingerprint: Fingerprinter = async (cutout) => {
+        if (!description.features) return undefined
+        const output = (await run(await preprocess(cutout, description.preprocessing, true)))[description.features.output]
+        if (!output) return undefined
+        const features = Float32Array.from(output.data as Float32Array)
+        const length = Math.sqrt(features.reduce((sum, value) => sum + value * value, 0))
+        if (!Number.isFinite(length) || length === 0) return undefined
+        return features.map((value) => value / length)
+      }
+      const classify: Classifier = async (image) => {
+        const outputs = await run(await preprocess(image, description.preprocessing))
         const probabilities: HeadProbabilities = {}
         for (const head of heads) {
           const output = outputs[head.name]
@@ -250,6 +297,7 @@ async function loadClassifier(): Promise<Classifier> {
           ...(segmentation && description.segmentation ? { segmentation: patchSoftmax(segmentation.data as Float32Array, description.segmentation) } : {})
         }
       }
+      return { classify, fingerprint }
     })()
     classifierPromise = pending.catch((error: unknown) => {
       classifierPromise = undefined
@@ -260,7 +308,22 @@ async function loadClassifier(): Promise<Classifier> {
 }
 
 async function classifyLocally(image: Blob): Promise<Classification> {
-  return (await loadClassifier())(image)
+  return (await loadClassifier()).classify(image)
+}
+
+/**
+ * The fingerprint of a cut-out: what the garment model's backbone sees in it, to tell apart two garments whose fields
+ * all agree (two pairs of black shoes). Only once an analysis has loaded the model (or with `load`), as it is not
+ * worth downloading for this alone, and with a model that exports it: undefined otherwise, or when unreadable.
+ */
+export async function garmentFingerprint(cutout: Blob, load = false): Promise<Float32Array | undefined> {
+  if (!classifierPromise && !load) return undefined
+  try {
+    return await (await loadClassifier()).fingerprint(cutout)
+  } catch (error) {
+    console.warn('No se pudo calcular la huella del recorte:', error)
+    return undefined
+  }
 }
 
 function best(scores: Record<string, number> | undefined): [string, number] | undefined {

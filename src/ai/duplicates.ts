@@ -3,7 +3,8 @@ import type { Garment } from '../types/domain'
 // «¿Ya la tienes?»: a garment being added that may already be in the wardrobe. Whole-photo similarity cannot tell
 // garments apart (batchGrouping.ts: two hoodies shot the same way score 0.95), so the match is on what the garment
 // is: the same type and colour, and nothing that contradicts it (another brand, size or composition). When both
-// have a cut-out, the colours of the cut-outs are compared too. The user decides: it is a notice, never a block.
+// have a cut-out, the colours of the cut-outs are compared too, and what the garment model sees in them (its
+// fingerprint), which tells apart garments whose fields all agree. The user decides: it is a notice, never a block.
 // Measured with bench/duplicates.html?wardrobe on 41 garments of the user (01-12-2026), see the README.
 
 /** What is known of the garment being added. */
@@ -210,6 +211,25 @@ export interface CutoutColors {
   lab: [number, number, number]
 }
 
+/** A cut-out as compared: its colours and, when the garment model is loaded, its fingerprint (length 1). */
+export interface CutoutLook extends CutoutColors {
+  fingerprint?: Float32Array
+}
+
+/** Cosine similarity of two fingerprints of length 1: 1 the same, around 0.25 two garments of the wardrobe at random. */
+export function fingerprintSimilarity(left: Float32Array, right: Float32Array): number {
+  let total = 0
+  for (let index = 0; index < Math.min(left.length, right.length); index += 1) total += left[index]! * right[index]!
+  return total
+}
+
+/**
+ * Two cut-outs whose fingerprints are less alike than this are not the same garment, even if every field and the
+ * colours agree. Measured on the user's wardrobe (02-12-2026): the 2 garments saved twice are 0.954 and 0.916; the
+ * 7 false alarms of the colours (tracksuit trousers of one brand, black shoes, white T-shirts), 0.889 at most.
+ */
+export const SAME_FINGERPRINT = 0.9
+
 /** Below this the two cut-outs do not look alike, whatever their fields say. */
 export const MIN_CUTOUT_SIMILARITY = 0.4
 
@@ -220,11 +240,29 @@ export const MIN_CUTOUT_SIMILARITY = 0.4
 export const CLOSE_CUTOUT_SIMILARITY = 0.7
 export const CLOSE_CUTOUT_DISTANCE = 6
 
-/** Whether two cut-outs may be the same garment, and how alike they are; `close` when the colour names did not agree. */
-export function cutoutsAgree(left: CutoutColors, right: CutoutColors, close = false): { agree: boolean; similarity: number } {
+export interface CutoutComparison {
+  agree: boolean
+  /** How alike the colours are, 0 to 1. */
+  similarity: number
+  /** How alike the fingerprints are, when both have one. */
+  fingerprint?: number
+}
+
+/**
+ * Whether two cut-outs may be the same garment, and how alike they are; `close` when the colour names did not agree.
+ * The colours must agree, and the fingerprints too when both have one.
+ */
+export function cutoutsAgree(left: CutoutLook, right: CutoutLook, close = false): CutoutComparison {
   const similarity = histogramSimilarity(left.histogram, right.histogram)
-  const agree = close
+  const colorsAgree = close
     ? similarity >= CLOSE_CUTOUT_SIMILARITY && labDistance(left.lab, right.lab) <= CLOSE_CUTOUT_DISTANCE
     : similarity >= MIN_CUTOUT_SIMILARITY
-  return { agree, similarity }
+  if (!left.fingerprint || !right.fingerprint) return { agree: colorsAgree, similarity }
+  const fingerprint = fingerprintSimilarity(left.fingerprint, right.fingerprint)
+  return { agree: colorsAgree && fingerprint >= SAME_FINGERPRINT, similarity, fingerprint }
+}
+
+/** What two cut-outs that agree add to a candidate's score, to order the candidates. */
+export function cutoutScore(comparison: CutoutComparison): number {
+  return comparison.similarity * 3 + (comparison.fingerprint ?? 0) * 3
 }

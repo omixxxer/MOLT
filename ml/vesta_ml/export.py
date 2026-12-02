@@ -3,7 +3,8 @@
 Un único grafo: imagen preprocesada (1×3×224×224, letterbox y normalización ya hechos) → DINOv2 → CLS + media de
 parches → cabezas → logits de cada cabeza. Se cuantiza a int8 (pesos) y se guarda en public/models/vesta/ junto a
 vesta-model.json (valores de cada cabeza, preprocesado y reglas), que la app lee para interpretar las salidas.
-Con --check compara PyTorch, ONNX fp32 y ONNX int8 en imágenes de test. Con --segmentation seg-v1 añade la salida
+También devuelve «features» (CLS + media de parches, 768 valores), la huella de la prenda con la que la app compara
+recortes en «¿Ya la tienes?». Con --check compara PyTorch, ONNX fp32 y ONNX int8 en imágenes de test. Con --segmentation seg-v1 añade la salida
 «segmentation» (16 × 16 parches × clase, de vesta_ml.segment), que sale de la misma pasada del backbone. Si existe calibration.json (vesta_ml.calibrate),
 cada cabeza lleva su temperatura.
 """
@@ -39,13 +40,13 @@ class ExportedModel(torch.nn.Module):
 
     @property
     def output_names(self) -> list[str]:
-        return self.names + (["segmentation"] if self.segmentation is not None else [])
+        return self.names + ["features"] + (["segmentation"] if self.segmentation is not None else [])
 
     def forward(self, pixel_values: torch.Tensor) -> tuple[torch.Tensor, ...]:
         hidden = self.backbone(pixel_values=pixel_values).last_hidden_state
         features = torch.cat([hidden[:, 0], hidden[:, 1:].mean(dim=1)], dim=1)
         outputs = self.heads(features)
-        logits = tuple(outputs[name] for name in self.names)
+        logits = tuple(outputs[name] for name in self.names) + (features,)
         if self.segmentation is None:
             return logits
         return logits + (self.segmentation(hidden[:, 1:], hidden[:, 0]),)
@@ -137,6 +138,7 @@ def main() -> None:
         "heads": [{"name": spec.name, "multiLabel": spec.multi_label, "values": spec.values,
                    **({"temperature": temperatures[spec.name]} if spec.name in temperatures else {})} for spec in specs],
         "rules": metadata["rules"],
+        "features": {"output": "features", "size": int(metadata["preprocessing"].get("featureDim", 768))},
         **({"segmentation": {"name": arguments.segmentation, "output": "segmentation", "classes": seg_metadata["classes"],
                              "grid": seg_metadata["grid"], "val": seg_metadata["val"]}} if seg_metadata else {}),
         "file": MODEL_FILE,

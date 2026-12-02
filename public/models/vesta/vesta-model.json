@@ -155,6 +155,10 @@
       }
     }
   },
+  "features": {
+    "output": "features",
+    "size": 768
+  },
   "segmentation": {
     "name": "seg-v1",
     "output": "segmentation",
@@ -182,5 +186,5 @@
     }
   },
   "file": "model_quantized.onnx",
-  "bytes": 25744513
+  "bytes": 25721323
 }
