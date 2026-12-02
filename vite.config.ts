@@ -56,5 +56,5 @@ export default defineConfig({
   ],
   // MOLT_BENCH=1 also builds the measurement pages of bench/ (never in the published build), so they can run with
   // several threads in npm run preview, as the app does in production.
-  ...(process.env.MOLT_BENCH ? { build: { rollupOptions: { input: { main: 'index.html', classifier: 'bench/classifier.html', colors: 'bench/colors.html', look: 'bench/look.html', recompose: 'bench/recompose.html', storage: 'bench/storage.html', recut: 'bench/recut.html', webgpu: 'bench/webgpu.html' } } } } : {})
+  ...(process.env.MOLT_BENCH ? { build: { rollupOptions: { input: { main: 'index.html', classifier: 'bench/classifier.html', colors: 'bench/colors.html', look: 'bench/look.html', recompose: 'bench/recompose.html', storage: 'bench/storage.html', recut: 'bench/recut.html', webgpu: 'bench/webgpu.html', duplicates: 'bench/duplicates.html' } } } } : {})
 })
