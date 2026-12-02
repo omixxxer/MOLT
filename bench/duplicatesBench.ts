@@ -2,11 +2,11 @@
 // prenda» does (analysis, cut-out, colours of the cut-out), then every pair is compared. A pair of photos of the same
 // garment (same file name before the last _ or -) should be flagged; a pair of different garments should not.
 
-import { analyzeGarmentImage, labelSize, readGarmentLabels } from '../src/ai/clothingAnalyzer'
+import { analyzeGarmentImage, garmentFingerprint, labelSize, readGarmentLabels } from '../src/ai/clothingAnalyzer'
 import { cutOutGarments, cutoutColors } from '../src/ai/cutout'
 import { appCutoutOptions } from '../src/ai/cutoutOptions'
-import { compareCutouts, compareTwoCutouts } from '../src/ai/duplicateImages'
-import { matchDuplicate, possibleDuplicates, wardrobeQuery, type DuplicateQuery } from '../src/ai/duplicates'
+import { compareCutouts, compareTwoCutouts, cutoutColorsOf } from '../src/ai/duplicateImages'
+import { cutoutsAgree, matchDuplicate, possibleDuplicates, wardrobeQuery, type DuplicateQuery } from '../src/ai/duplicates'
 import { garmentRepository } from '../src/db/garmentRepository'
 import type { Garment } from '../src/types/domain'
 
@@ -186,6 +186,8 @@ interface ReAdd {
   rankBefore?: number
   /** The others shown with it. */
   others: string[]
+  /** How alike the fingerprints of the new cut-out and the saved one are. */
+  selfFingerprint?: number
   seen: string
   saved: string
   why?: string
@@ -220,13 +222,16 @@ async function reAdd(garment: Garment, wardrobe: Garment[]): Promise<ReAdd | und
   // The first version: no alternatives on either side, no composition, colour names must agree.
   const { alternatives: _alternatives, composition: _composition, ...strict } = query
   const before = await compareCutouts(main?.image, possibleDuplicates(strict, wardrobe.map(({ analysis: _analysis, composition: _stored, ...entry }) => entry)).filter((entry) => !entry.needsCutout && !patternsClash(strict, entry.garment)))
+  const saved = garment.hasCutout ? (await garmentRepository.thumbnails([garment.id])).get(garment.id) : undefined
+  const self = main && saved ? (await compareTwoCutouts(main.image, saved)).fingerprint : undefined
   const rank = shown.findIndex((entry) => entry.garment.id === garment.id) + 1
   const rankBefore = before.findIndex((entry) => entry.garment.id === garment.id) + 1
-  const self: Item = { file: new File([], ''), garment: '', query: wardrobeQuery(garment) }
+  const itself: Item = { file: new File([], ''), garment: '', query: wardrobeQuery(garment) }
   return {
     code: garment.code ?? garment.id,
     name: garment.name,
-    ...(rank ? { rank } : { why: matchDuplicate(query, wardrobeQuery(garment)) ? 'los recortes no se parecen, o quedó fuera de los 3' : reason({ ...self, query }, self, false) }),
+    ...(rank ? { rank } : { why: matchDuplicate(query, wardrobeQuery(garment)) ? 'los recortes no se parecen, o quedó fuera de los 3' : reason({ ...itself, query }, itself, false) }),
+    ...(self !== undefined ? { selfFingerprint: self } : {}),
     ...(rankBefore ? { rankBefore } : {}),
     others: shown.filter((entry) => entry.garment.id !== garment.id).map((entry) => label(entry.garment)),
     seen: describe(query),
@@ -237,15 +242,25 @@ async function reAdd(garment: Garment, wardrobe: Garment[]): Promise<ReAdd | und
 async function runWardrobe() {
   const wardrobe = await garmentRepository.list()
   const thumbnails = await garmentRepository.thumbnails(wardrobe.map((garment) => garment.id))
+  // The fingerprints need the garment model, which the app has loaded by the time it asks «¿Ya la tienes?».
+  const first = wardrobe.find((garment) => garment.hasCutout && thumbnails.get(garment.id))
+  if (first) await garmentFingerprint(thumbnails.get(first.id)!, true)
   say(`Comparando las ${wardrobe.length} prendas guardadas entre sí…`)
-  const flagged: Array<{ left: Garment; right: Garment; needsCutout: boolean }> = []
+  const flagged: Array<{ left: Garment; right: Garment; needsCutout: boolean; fingerprint?: number }> = []
+  /** Pairs whose fields and colours agree but whose fingerprints do not: the false alarms the fingerprint takes away. */
+  const byFingerprint: Array<{ left: Garment; right: Garment; fingerprint: number }> = []
   for (let left = 0; left < wardrobe.length; left += 1) {
     for (let right = left + 1; right < wardrobe.length; right += 1) {
       const [a, b] = [wardrobe[left]!, wardrobe[right]!]
       const match = matchDuplicate(wardrobeQuery(a), wardrobeQuery(b))
       if (!match) continue
-      const cutouts = await compareTwoCutouts(a.hasCutout ? thumbnails.get(a.id) : undefined, b.hasCutout ? thumbnails.get(b.id) : undefined, match.needsCutout)
-      if (cutouts.agree) flagged.push({ left: a, right: b, needsCutout: Boolean(match.needsCutout) })
+      const [imageA, imageB] = [a.hasCutout ? thumbnails.get(a.id) : undefined, b.hasCutout ? thumbnails.get(b.id) : undefined]
+      const cutouts = await compareTwoCutouts(imageA, imageB, match.needsCutout)
+      if (cutouts.agree) flagged.push({ left: a, right: b, needsCutout: Boolean(match.needsCutout), ...(cutouts.fingerprint !== undefined ? { fingerprint: cutouts.fingerprint } : {}) })
+      else if (cutouts.fingerprint !== undefined && imageA && imageB) {
+        const [colorsA, colorsB] = await Promise.all([cutoutColorsOf(imageA), cutoutColorsOf(imageB)])
+        if (colorsA && colorsB && cutoutsAgree(colorsA, colorsB, match.needsCutout).agree) byFingerprint.push({ left: a, right: b, fingerprint: cutouts.fingerprint })
+      }
     }
   }
   const readds: ReAdd[] = []
@@ -271,24 +286,36 @@ async function runWardrobe() {
   output.innerHTML = `
     <table>
       <tr><th>Volver a añadir cada prenda con su foto</th><td>se reconoce ${found} de ${readds.length} (primera versión: ${foundBefore}); con otras prendas en el aviso, ${withOthers}</td></tr>
-      <tr><th>Parejas del armario que se avisarían</th><td>${flagged.length} de ${wardrobe.length * (wardrobe.length - 1) / 2}</td></tr>
+      <tr><th>Parejas del armario que se avisarían</th><td>${flagged.length} de ${wardrobe.length * (wardrobe.length - 1) / 2}; sin la huella, ${flagged.length + byFingerprint.length}</td></tr>
     </table>
     <h2>Parejas del armario que se avisarían entre sí (${flagged.length})</h2>
     <p>Cada una es o una prenda guardada dos veces o una falsa alarma.</p>`
   const pairs = document.createElement('table')
-  for (const { left, right, needsCutout } of flagged) {
+  const huella = (value: number | undefined) => value === undefined ? 'sin huella' : `huella ${value.toFixed(3)}`
+  for (const { left, right, needsCutout, fingerprint } of flagged) {
     const row = pairs.insertRow()
     row.insertCell().append(picture(left), picture(right))
     row.insertCell().textContent = `${label(left)} · ${label(right)}`
-    row.insertCell().textContent = `${savedDescription(left)} ↔ ${savedDescription(right)}${needsCutout ? ' (por el color de los recortes)' : ''}`
+    row.insertCell().textContent = `${savedDescription(left)} ↔ ${savedDescription(right)}${needsCutout ? ' (por el color de los recortes)' : ''} · ${huella(fingerprint)}`
   }
   output.append(pairs)
+  const droppedHeading = document.createElement('h2')
+  droppedHeading.textContent = `Parejas que la huella del recorte deja sin aviso (${byFingerprint.length})`
+  output.append(droppedHeading)
+  const dropped = document.createElement('table')
+  for (const { left, right, fingerprint } of byFingerprint) {
+    const row = dropped.insertRow()
+    row.insertCell().append(picture(left), picture(right))
+    row.insertCell().textContent = `${label(left)} · ${label(right)}`
+    row.insertCell().textContent = `${savedDescription(left)} ↔ ${savedDescription(right)} · ${huella(fingerprint)}`
+  }
+  output.append(dropped)
   const heading = document.createElement('h2')
   heading.textContent = 'Cada prenda, añadida otra vez'
   output.append(heading)
   const table = document.createElement('table')
   const head = table.insertRow()
-  for (const title of ['Prenda', 'Guardada', 'Vista ahora', '¿Se reconoce?', 'Otras en el aviso']) head.insertCell().textContent = title
+  for (const title of ['Prenda', 'Guardada', 'Vista ahora', '¿Se reconoce?', 'Otras en el aviso', 'Huella con la guardada']) head.insertCell().textContent = title
   for (const entry of readds) {
     const row = table.insertRow()
     row.insertCell().textContent = `${entry.code} ${entry.name}`
@@ -298,9 +325,10 @@ async function runWardrobe() {
     cell.textContent = entry.rank ? `sí (${entry.rank}.ª)` : `no: ${entry.why}`
     if (!entry.rank) cell.className = 'miss'
     row.insertCell().textContent = entry.others.join(', ')
+    row.insertCell().textContent = entry.selfFingerprint === undefined ? '' : `huella ${entry.selfFingerprint.toFixed(3)}`
   }
   output.append(table)
-  const blob = new Blob([JSON.stringify({ measuredAt: new Date().toISOString(), found, foundBefore, total: readds.length, flagged: flagged.map(({ left, right, needsCutout }) => ({ left: label(left), right: label(right), needsCutout })), readds }, null, 2)], { type: 'application/json' })
+  const blob = new Blob([JSON.stringify({ measuredAt: new Date().toISOString(), found, foundBefore, total: readds.length, flagged: flagged.map(({ left, right, needsCutout, fingerprint }) => ({ left: label(left), right: label(right), needsCutout, fingerprint })), byFingerprint: byFingerprint.map(({ left, right, fingerprint }) => ({ left: label(left), right: label(right), fingerprint })), readds }, null, 2)], { type: 'application/json' })
   download.href = URL.createObjectURL(blob)
   download.download = 'duplicates-wardrobe.json'
   download.hidden = false

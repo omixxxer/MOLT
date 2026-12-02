@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { compareCutouts, compareTwoCutouts } from '../../ai/duplicateImages'
-import { matchDuplicate, MAX_DUPLICATES, possibleDuplicates, type DuplicateQuery, type PossibleDuplicate } from '../../ai/duplicates'
+import { cutoutScore, matchDuplicate, MAX_DUPLICATES, possibleDuplicates, type DuplicateQuery, type PossibleDuplicate } from '../../ai/duplicates'
 import type { Garment } from '../../types/domain'
 import { garmentLabel, garmentSize, garmentSubcategory, mainSuggestion, type BatchGarment, type BatchState } from './batchQueue'
 
@@ -61,8 +61,8 @@ export async function findBatchDuplicates(garments: BatchGarment[], wardrobe: Ga
         return match ? [{ other, ...match }] : []
       })
     const alike = await Promise.all(earlier.map(async (entry) => {
-      const { agree, similarity } = await compareTwoCutouts(cutoutOf(garment), cutoutOf(entry.other), entry.needsCutout)
-      return agree ? { other: entry.other, score: entry.score + similarity * 3 } : undefined
+      const comparison = await compareTwoCutouts(cutoutOf(garment), cutoutOf(entry.other), entry.needsCutout)
+      return comparison.agree ? { other: entry.other, score: entry.score + cutoutScore(comparison) } : undefined
     }))
     const inBatch = alike
       .filter((entry): entry is { other: BatchGarment; score: number } => Boolean(entry))

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Garment } from '../types/domain'
-import { colorHistogram, compositionKey, cutoutsAgree, duplicateScore, histogramSimilarity, labDistance, matchDuplicate, meanLab, possibleDuplicates } from './duplicates'
+import { colorHistogram, compositionKey, cutoutsAgree, cutoutScore, duplicateScore, fingerprintSimilarity, histogramSimilarity, labDistance, matchDuplicate, meanLab, possibleDuplicates, SAME_FINGERPRINT } from './duplicates'
 
 const garment = (id: string, fields: Partial<Garment> = {}): Garment => ({
   id, name: id, category: 'Parte superior', subcategory: 'Sudadera', colors: ['Gris'], seasons: [], styles: [], dressLevels: [],
@@ -122,5 +122,29 @@ describe('mean colour of a cut-out', () => {
     const black = { histogram: colorHistogram(pixels([20, 20, 20, 255]))!, lab: meanLab(pixels([20, 20, 20, 255]))! }
     expect(cutoutsAgree(grey, darker, true).agree).toBe(true)
     expect(cutoutsAgree(grey, black, true).agree).toBe(false)
+  })
+})
+
+describe('fingerprint of a cut-out', () => {
+  const black = { histogram: colorHistogram(new Uint8ClampedArray([20, 20, 20, 255]))!, lab: [2, 0, 0] as [number, number, number] }
+  /** A fingerprint of length 1 at this cosine from [1, 0]. */
+  const at = (cosine: number) => new Float32Array([cosine, Math.sqrt(1 - cosine * cosine)])
+  const reference = new Float32Array([1, 0])
+
+  it('tells apart two cut-outs of the same colours that the model sees as other garments', () => {
+    expect(fingerprintSimilarity(reference, at(0.95))).toBeCloseTo(0.95, 5)
+    expect(cutoutsAgree({ ...black, fingerprint: reference }, { ...black, fingerprint: at(0.95) })).toMatchObject({ agree: true, similarity: 1 })
+    // Two pairs of black shoes of the wardrobe, 0.889 apart.
+    expect(cutoutsAgree({ ...black, fingerprint: reference }, { ...black, fingerprint: at(0.889) }).agree).toBe(false)
+    expect(SAME_FINGERPRINT).toBeGreaterThan(0.889)
+  })
+
+  it('leaves the colours alone to decide when either has no fingerprint', () => {
+    expect(cutoutsAgree({ ...black, fingerprint: reference }, black)).toEqual({ agree: true, similarity: 1 })
+  })
+
+  it('orders those that agree by colours and fingerprint', () => {
+    expect(cutoutScore({ agree: true, similarity: 1, fingerprint: 0.95 })).toBeGreaterThan(cutoutScore({ agree: true, similarity: 1, fingerprint: 0.91 }))
+    expect(cutoutScore({ agree: true, similarity: 0.5 })).toBe(1.5)
   })
 })
