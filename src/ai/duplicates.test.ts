@@ -29,8 +29,10 @@ describe('duplicateScore', () => {
   it('is not the same garment with another brand or size, but missing ones say nothing', () => {
     expect(duplicateScore({ ...query, brand: 'Nike' }, garment('a', { brand: 'Adidas' }))).toBeUndefined()
     expect(duplicateScore({ ...query, size: 'M' }, garment('a', { size: 'L' }))).toBeUndefined()
-    // The model reads one garment's pattern differently from one photo to the next: it only weighs.
-    expect(duplicateScore({ ...query, pattern: 'Liso' }, garment('a', { pattern: 'Rayas' }))!).toBeLessThan(duplicateScore({ ...query, pattern: 'Liso' }, garment('a', { pattern: 'Liso' }))!)
+    // The model reads one garment's pattern differently from one photo to the next: a doubt for the cut-outs.
+    expect(duplicateScore({ ...query, pattern: 'Liso' }, garment('a', { pattern: 'Rayas' }))).toBeUndefined()
+    expect(matchDuplicate({ ...query, pattern: 'Liso' }, garment('a', { pattern: 'Rayas' }))?.needsCutout).toBe(true)
+    expect(matchDuplicate({ ...query, pattern: 'Liso' }, garment('a', { pattern: 'Rayas', colors: ['Negro'] }))).toBeUndefined()
     expect(duplicateScore({ ...query, brand: 'Nike', size: 'M' }, garment('a'))).toBeGreaterThan(0)
   })
 

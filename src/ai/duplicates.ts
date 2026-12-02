@@ -70,9 +70,10 @@ function differ(left: string, right: string) {
 /**
  * How alike a garment (of the wardrobe, or another of the same batch) is to the one being added, or undefined when it
  * cannot be the same one: another type (unless the model found it likely too), another brand, size or composition.
- * The pattern only weighs: the model reads the same garment as «Liso» once and «Otro estampado» the next (2 of 41
- * garments measured). A doubtful match (an alternative type, or no main colour name in common) is only kept for the
- * cut-outs to decide (`needsCutout`), and two doubts are too many.
+ * Three things are doubts, not proof: an alternative type, no main colour name in common, and another pattern (the
+ * model read the same garment as «Liso» once and «Otro estampado» the next in 2 of 41 garments, but ruling nothing
+ * out on it gave 8 of the 15 false alarms the user marked). With one doubt only two cut-outs much alike keep the
+ * match (`needsCutout`); two doubts are too many.
  */
 export function matchDuplicate(query: DuplicateQuery, garment: DuplicateQuery): Omit<PossibleDuplicate, 'garment'> | undefined {
   const subcategory = plain(query.subcategory)
@@ -87,17 +88,20 @@ export function matchDuplicate(query: DuplicateQuery, garment: DuplicateQuery): 
   const mine = query.colors.slice(0, 2).map(plain)
   const theirs = garment.colors.slice(0, 2).map(plain)
   const shared = mine.filter((color) => theirs.includes(color)).length
-  if (!shared && (alternative || !mine.length || !theirs.length)) return undefined
+  if (!shared && (!mine.length || !theirs.length)) return undefined
+  const otherPattern = differ(plain(query.pattern), plain(garment.pattern))
+  const doubts = (alternative ? 1 : 0) + (shared ? 0 : 1) + (otherPattern ? 1 : 0)
+  if (doubts > 1) return undefined
   const same = (left: string, right: string) => Boolean(left && left === right)
   const score = shared
     + (shared && mine.length === theirs.length && shared === mine.length ? 1 : 0)
     + (same(brandKey(query.brand), brandKey(garment.brand)) ? 2 : 0)
     + (same(sizeKey(query.size), sizeKey(garment.size)) ? 1 : 0)
-    + (same(plain(query.pattern), plain(garment.pattern)) ? 0.5 : differ(plain(query.pattern), plain(garment.pattern)) ? -0.5 : 0)
+    + (same(plain(query.pattern), plain(garment.pattern)) ? 0.5 : otherPattern ? -0.5 : 0)
     // The same fibres in the same amounts is rare between two garments.
     + (same(compositionKey(query.composition), compositionKey(garment.composition)) ? 2 : 0)
     - (alternative ? 1 : 0)
-  return shared && !alternative ? { score } : { score, needsCutout: true }
+  return doubts ? { score, needsCutout: true } : { score }
 }
 
 /** The score of matchDuplicate, or undefined when it cannot be the same garment or only the cut-outs could say. */
