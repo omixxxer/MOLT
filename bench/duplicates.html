@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Molt · evaluación de «¿Ya la tienes?»</title>
+    <style>
+      body { font: 14px/1.5 system-ui, sans-serif; margin: 1.5rem; max-width: 1100px; }
+      table { border-collapse: collapse; margin: 1rem 0; }
+      th, td { padding: 4px 10px; border-bottom: 1px solid #ddd; text-align: left; vertical-align: top; }
+      img { width: 56px; height: 56px; object-fit: contain; background: #eee; }
+      .miss { color: #a33; }
+    </style>
+  </head>
+  <body>
+    <h1>Evaluación de «¿Ya la tienes?»</h1>
+    <p>
+      Elige fotos de tu ropa en las que <strong>la misma prenda sale al menos dos veces</strong>, hechas en momentos
+      distintos (otro día, otra luz, otro sitio), y prendas distintas que se parezcan (dos camisetas negras). El nombre
+      de cada archivo dice qué prenda es: lo que va antes del último <code>_</code> o <code>-</code>, así
+      <code>sudadera-gris_1.jpg</code> y <code>sudadera-gris_2.jpg</code> son la misma prenda y
+      <code>camiseta-negra-nike_1.jpg</code> otra. Cada foto pasa por lo mismo que en «Una prenda» (análisis y recorte)
+      y luego se compara cada pareja con las reglas de ahora y con las de la primera versión. Todo ocurre en este
+      navegador: las fotos no se suben a ningún sitio. Para medir: <code>MOLT_BENCH=1 npm run build</code>,
+      <code>npm run preview</code> y abrir <code>/bench/duplicates.html</code>.
+    </p>
+    <p><input id="photos" type="file" multiple accept="image/jpeg,image/png,image/webp" /></p>
+    <p id="status">Sin ejecutar.</p>
+    <p><a id="download" hidden>Descargar resultados (JSON)</a></p>
+    <div id="output"></div>
+    <script type="module" src="./duplicatesBench.ts"></script>
+  </body>
+</html>
