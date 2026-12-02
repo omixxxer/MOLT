@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ClothingAnalysisSuggestion } from '../ai/clothingAnalyzer'
 import { database } from '../db/database'
-import type { GarmentCategory } from '../types/domain'
+import type { Garment, GarmentCategory } from '../types/domain'
 import BatchImport from './BatchImport'
 import { clearBatch, getBatch } from './batchImport/batchQueue'
 
@@ -47,10 +47,10 @@ vi.mock('../db/imageProcessing', () => ({
 
 const photo = (name: string) => new File(['photo'], name, { type: 'image/jpeg' })
 
-async function start(files: File[]) {
+async function start(files: File[], wardrobe?: Garment[]) {
   const user = userEvent.setup()
   const onDone = vi.fn()
-  render(<BatchImport onDone={onDone} />)
+  render(<BatchImport onDone={onDone} wardrobe={wardrobe} />)
   await user.upload(screen.getByLabelText('Seleccionar fotos de varias prendas'), files)
   await waitFor(() => expect(getBatch().photos.length).toBe(files.length))
   await waitFor(() => expect(getBatch().running).toBe(false))
@@ -109,6 +109,39 @@ describe('adding many garments', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar 2 prendas' }))
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(2))
     expect((await database.garments.toArray()).map((garment) => garment.subcategory).sort()).toEqual(['Camiseta', 'Chaqueta vaquera'])
+  })
+
+  it('asks «¿Repetida?» when a garment looks like an earlier one of the batch, and joins them', async () => {
+    // 200 s apart: not grouped, but the same type and colour.
+    const { user } = await start([photo('Parte superior|Camiseta|Negro|0'), photo('Calzado|Zapatillas|Gris|100'), photo('Parte superior|Camiseta|Negro|200')])
+    const notice = await screen.findByRole('status', { name: '¿Repetida?' })
+    expect(notice).toHaveTextContent('Se parece a otra prenda de este lote.')
+    expect(screen.getAllByRole('status', { name: '¿Repetida?' })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Por revisar (1)' })).toBeInTheDocument()
+    expect(screen.getByText('1 por revisar; el resto parece correcto')).toBeInTheDocument()
+
+    await user.click(within(notice).getByRole('button', { name: 'Unir con Camiseta: son la misma prenda' }))
+    await waitFor(() => expect(getBatch().garments).toHaveLength(2))
+    expect(getBatch().garments[0]!.photoIds).toHaveLength(2)
+    expect(screen.queryByRole('status', { name: '¿Repetida?' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Por revisar (0)' })).toBeInTheDocument()
+  })
+
+  it('asks «¿Ya la tienes?» for a garment like one of the wardrobe, and remembers «No, es otra»', async () => {
+    const owned = {
+      id: 'owned', code: 'CAM-001', name: 'Camiseta negra', category: 'Parte superior', subcategory: 'Camiseta', colors: ['Negro'],
+      seasons: [], styles: [], dressLevels: [], role: 'Top', width: 10, height: 10, confirmedAttributes: [], suggestedAttributes: [],
+      createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z'
+    } satisfies Garment
+    const { user } = await start([photo('Parte superior|Camiseta|Negro|0'), photo('Parte superior|Camiseta|Blanco|200')], [owned])
+    const notice = await screen.findByRole('status', { name: '¿Ya la tienes?' })
+    expect(notice).toHaveTextContent('Camiseta negra')
+    expect(screen.getByRole('button', { name: 'Por revisar (1)' })).toBeInTheDocument()
+
+    await user.click(within(notice).getByRole('button', { name: 'No, es otra' }))
+    await waitFor(() => expect(screen.queryByRole('status', { name: '¿Ya la tienes?' })).not.toBeInTheDocument())
+    expect(getBatch().garments[0]!.notDuplicates).toEqual(['owned'])
+    expect(screen.getByRole('button', { name: 'Por revisar (0)' })).toBeInTheDocument()
   })
 
   it('offers the actions of a photo when its thumbnail is touched', async () => {

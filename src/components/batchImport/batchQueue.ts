@@ -45,6 +45,8 @@ export interface BatchGarment extends PhotoGroup {
   keepBackground?: boolean
   /** Colours typed by the user are not replaced by the ones measured on the cut-out. */
   colorsEdited: boolean
+  /** Garments (of the wardrobe or of this batch) the user said are not this one («No, es otra»). */
+  notDuplicates?: string[]
 }
 
 export interface BatchState {
@@ -275,6 +277,12 @@ async function cutOut(garmentId: string, current: number) {
 
 export function editGarment(id: string, update: Pick<Partial<BatchGarment>, 'category' | 'subcategory' | 'colors' | 'include' | 'keepBackground'>) {
   updateGarment(id, { ...update, ...(update.colors ? { colorsEdited: true } : {}) })
+}
+
+/** «No, es otra»: these garments (of the wardrobe or of the batch) are not offered again as this one. */
+export function dismissDuplicates(id: string, ids: string[]) {
+  const garment = state.garments.find((entry) => entry.id === id)
+  if (garment) updateGarment(id, { notDuplicates: [...new Set([...(garment.notDuplicates ?? []), ...ids])] })
 }
 
 /** A photo that is not the main one becomes a garment of its own, right after this one. */

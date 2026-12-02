@@ -381,6 +381,8 @@ function App() {
                   onCancel={() => setPage('wardrobe')}
                   submitLabel="Guardar prenda"
                   sharedPhotos={sharedPhotos}
+                  wardrobe={garments}
+                  onOpenGarment={setSelectedGarment}
                   onSwitchToBatch={(files) => {
                     // Loaded here, not with the app: the batch brings the analyser.
                     void import('../components/batchImport/batchQueue').then(({ addPhotos }) => addPhotos(files))
@@ -397,6 +399,7 @@ function App() {
               {addModes}
               <Suspense fallback={<ScreenLoader />}>
                 <BatchImport
+                  wardrobe={garments}
                   onDone={(added) => {
                     void refreshGarments()
                     setPage('wardrobe')

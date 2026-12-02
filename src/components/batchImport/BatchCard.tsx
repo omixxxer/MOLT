@@ -7,14 +7,18 @@ import { garmentCategories, type GarmentCategory } from '../../types/domain'
 import ColorPalette from '../ColorPalette'
 import GarmentPhoto from '../GarmentPhoto'
 import EditIcon from '../EditIcon'
+import DuplicateNotice from '../garmentForm/DuplicateNotice'
+import type { BatchDuplicates } from './batchDuplicates'
 import PhotoEditor from '../garmentForm/PhotoEditor'
 import {
+  dismissDuplicates,
   editGarment,
   garmentLabel,
   garmentSize,
   garmentSubcategory,
   mainSuggestion,
   makeMain,
+  mergeInto,
   replacePhoto,
   reviewReasons,
   splitPhoto,
@@ -30,13 +34,15 @@ interface BatchCardProps {
   garment: BatchGarment
   photos: Map<string, BatchPhoto>
   disabled: boolean
+  /** Garments of the wardrobe, or earlier in the batch, this one looks like (batchDuplicates.ts). */
+  duplicates?: BatchDuplicates
 }
 
 /**
  * One garment to review. It reads as a finished garment, not as a form: the type is edited in place, the colours
  * open a palette, and the actions on a photo appear when its thumbnail is touched.
  */
-export default function BatchCard({ garment, photos, disabled }: BatchCardProps) {
+export default function BatchCard({ garment, photos, disabled, duplicates }: BatchCardProps) {
   const [selected, setSelected] = useState<string>()
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [writingOther, setWritingOther] = useState(false)
@@ -207,6 +213,39 @@ export default function BatchCard({ garment, photos, disabled }: BatchCardProps)
           <ColorPalette values={garment.colors} onChange={(colors) => editGarment(garment.id, { colors })} disabled={disabled} />
         )}
         {read && <p className="batch-read">{read}</p>}
+        {duplicates && duplicates.batch.length > 0 && (
+          <section className="duplicate-notice" role="status" aria-label="¿Repetida?">
+            <p><strong>¿Repetida?</strong> {duplicates.batch.length === 1 ? 'Se parece a otra prenda de este lote.' : `Se parece a ${duplicates.batch.length} prendas de este lote.`}</p>
+            <ul className="duplicate-list">
+              {duplicates.batch.map((other) => {
+                const otherMain = other.photoIds[0] ? photos.get(other.photoIds[0]) : undefined
+                const image = other.cutout && !other.keepBackground ? other.cutout : otherMain?.file
+                const name = garmentSubcategory(other) || other.category
+                return (
+                  <li key={other.id}>
+                    <span className="duplicate-garment">
+                      <span className="duplicate-thumb" {...(image === other.cutout ? { 'data-cutout': '' } : {})}>{image && <GarmentPhoto image={image} alt="" />}</span>
+                      <span className="duplicate-name">{name}</span>
+                      <button type="button" className="duplicate-merge" onClick={() => mergeInto(garment.id, other.id)} disabled={disabled} aria-label={`Unir con ${name}: son la misma prenda`}>Unir</button>
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+            <div className="crop-hint-actions">
+              <button type="button" onClick={() => dismissDuplicates(garment.id, duplicates.batch.map((other) => other.id))} disabled={disabled}>No, es otra</button>
+              <button type="button" className="crop-hint-dismiss" onClick={() => editGarment(garment.id, { include: false })} disabled={disabled}>No añadir esta</button>
+            </div>
+          </section>
+        )}
+        {/* With a twin earlier in the batch, that one already says whether it is in the wardrobe. */}
+        <DuplicateNotice
+          matches={duplicates?.batch.length ? [] : duplicates?.wardrobe ?? []}
+          disabled={disabled}
+          onDismiss={() => dismissDuplicates(garment.id, (duplicates?.wardrobe ?? []).map((entry) => entry.garment.id))}
+          onSame={() => editGarment(garment.id, { include: false })}
+          sameLabel="Ya la tengo: no añadir"
+        />
       </div>
       {editing && photos.get(editing) && (
         <PhotoEditor
