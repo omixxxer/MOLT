@@ -62,10 +62,15 @@ const usageFields: UsageField[] = ['seasons', 'dressLevels', 'styles']
 type KeptField = 'type' | 'colors' | 'pattern'
 const keptFieldOf: Partial<Record<SuggestedField, KeptField>> = { category: 'type', subcategory: 'type', colors: 'colors', pattern: 'pattern' }
 
+/** A part of the form to open at. */
+export type FormSectionId = 'garment' | 'label' | 'usage'
+
 interface GarmentFormProps {
   garment?: Garment
   /** The stored images of the garment being edited, read by the detail panel. */
   stored?: GarmentPhotos & { thumbnail?: Blob }
+  /** Editing: the section to open and bring into view («Completar datos»). */
+  startAt?: FormSectionId
   onSave: (garment: GarmentWithPhotos) => Promise<void>
   onCancel: () => void
   submitLabel?: string
@@ -79,8 +84,12 @@ interface GarmentFormProps {
   onOpenGarment?: (garment: Garment) => void
 }
 
-export default function GarmentForm({ garment, stored, onSave, onCancel, submitLabel, onSwitchToBatch, sharedPhotos, wardrobe, onOpenGarment }: GarmentFormProps) {
+export default function GarmentForm({ garment, stored, startAt, onSave, onCancel, submitLabel, onSwitchToBatch, sharedPhotos, wardrobe, onOpenGarment }: GarmentFormProps) {
   const fieldId = useId()
+
+  useEffect(() => {
+    if (startAt) document.getElementById(`${fieldId}-section-${startAt}`)?.scrollIntoView?.({ block: 'start' })
+  }, [fieldId, startAt])
   const [name, setName] = useState(garment?.name ?? '')
   const [category, setCategory] = useState<GarmentCategory>(garment?.category ?? 'Parte superior')
   const [subcategory, setSubcategory] = useState(garment?.subcategory ?? '')
@@ -641,7 +650,7 @@ export default function GarmentForm({ garment, stored, onSave, onCancel, submitL
               onSame={onCancel}
             />
 
-            <FormSection title="La prenda">
+            <FormSection id={`${fieldId}-section-garment`} title="La prenda">
               <div className="form-field full form-field-title">
                 <FieldHeading htmlFor={`${fieldId}-name`} label="Nombre" hint={nameManuallyEdited ? undefined : 'Se propone solo; cámbialo si quieres'} />
                 <input id={`${fieldId}-name`} value={name} onChange={(event) => { setName(event.target.value); setNameManuallyEdited(true) }} placeholder="p. ej. Camiseta azul · Marca" maxLength={80} />
@@ -670,7 +679,7 @@ export default function GarmentForm({ garment, stored, onSave, onCancel, submitL
             </FormSection>
 
             <div>
-              <FormFold title="Etiqueta" summary={labelSummary || 'Marca, talla y composición'} defaultOpen>
+              <FormFold id={`${fieldId}-section-label`} title="Etiqueta" summary={labelSummary || 'Marca, talla y composición'} defaultOpen>
                 <LabelPhotoSlot
                   photos={labelPhotos}
                   max={maxLabelPhotos}
@@ -702,7 +711,7 @@ export default function GarmentForm({ garment, stored, onSave, onCancel, submitL
                 </div>
               </FormFold>
 
-              <FormFold title="Uso" summary={usageSummary || 'Temporadas, estilo y estética'}>
+              <FormFold id={`${fieldId}-section-usage`} title="Uso" summary={usageSummary || 'Temporadas, estilo y estética'} defaultOpen={startAt === 'usage'}>
                 <fieldset className="form-field full choice-field">
                   <legend>Temporadas{suggested.has('seasons') && <SuggestedBadge />}</legend>
                   <div className="choice-row">{seasons.map((season) => <label key={season} className={`choice-chip ${selectedSeasons.includes(season) ? 'selected' : ''}`}><input type="checkbox" checked={selectedSeasons.includes(season)} onChange={() => toggleSeason(season)} />{season}</label>)}</div>

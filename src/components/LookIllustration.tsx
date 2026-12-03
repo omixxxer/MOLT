@@ -1,7 +1,7 @@
 /** A person in a photo with each garment outlined and named: what «Desde un look» does, at a glance. */
 export default function LookIllustration() {
   return (
-    <svg className="look-art" viewBox="0 0 260 300" role="presentation">
+    <svg className="look-art" viewBox="-12 0 296 300" role="presentation">
       <rect className="look-art-frame" x="46" y="8" width="168" height="284" rx="18" />
       {/* The person. */}
       <circle className="look-art-skin" cx="130" cy="54" r="17" />
@@ -17,19 +17,19 @@ export default function LookIllustration() {
       <rect className="look-art-outline" x="96" y="146" width="68" height="94" rx="12" style={{ animationDelay: '-.6s' }} />
       <rect className="look-art-outline" x="82" y="236" width="96" height="28" rx="10" style={{ animationDelay: '-1.2s' }} />
       <g className="look-art-tag">
-        <line x1="176" y1="96" x2="196" y2="96" />
-        <rect x="190" y="84" width="66" height="24" rx="12" />
-        <text x="223" y="100">Camiseta</text>
+        <line x1="176" y1="96" x2="192" y2="96" />
+        <rect x="186" y="81" width="96" height="30" rx="15" />
+        <text x="234" y="101">Camiseta</text>
       </g>
       <g className="look-art-tag">
         <line x1="96" y1="196" x2="70" y2="196" />
-        <rect x="4" y="184" width="70" height="24" rx="12" />
-        <text x="39" y="200">Pantalón</text>
+        <rect x="-10" y="181" width="88" height="30" rx="15" />
+        <text x="34" y="201">Pantalón</text>
       </g>
       <g className="look-art-tag">
-        <line x1="178" y1="250" x2="196" y2="250" />
-        <rect x="190" y="238" width="66" height="24" rx="12" />
-        <text x="223" y="254">Zapatillas</text>
+        <line x1="178" y1="250" x2="192" y2="250" />
+        <rect x="186" y="235" width="96" height="30" rx="15" />
+        <text x="234" y="255">Zapatillas</text>
       </g>
     </svg>
   )

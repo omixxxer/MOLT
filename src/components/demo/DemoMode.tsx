@@ -55,8 +55,8 @@ export function DemoBanner({ onLeave, leaving, onTour }: DemoBannerProps) {
     <div className="demo-banner" role="region" aria-label="Armario de ejemplo">
       <p><strong>Armario de ejemplo.</strong> <span>Prendas de muestra con fotos reales y un viaje de ejemplo. Tu armario real no se abre ni se cambia.</span></p>
       <div className="demo-banner-actions">
-        {onTour && <button type="button" className="button button-outline tour-button" onClick={onTour}><HugeiconsIcon icon={PlayCircleIcon} size={16} aria-hidden="true" />Repetir el recorrido</button>}
-        <button type="button" className="button button-dark" onClick={onLeave} disabled={leaving}>{leaving ? 'Saliendo…' : 'Salir del ejemplo'}</button>
+        {onTour && <button type="button" className="button button-outline tour-button" onClick={onTour} aria-label="Repetir el recorrido"><HugeiconsIcon icon={PlayCircleIcon} size={18} aria-hidden="true" /><span className="demo-long">Repetir el recorrido</span></button>}
+        <button type="button" className="button button-dark" onClick={onLeave} disabled={leaving} aria-label={leaving ? undefined : 'Salir del ejemplo'}>{leaving ? 'Saliendo…' : <>Salir<span className="demo-long"> del ejemplo</span></>}</button>
       </div>
     </div>
   )

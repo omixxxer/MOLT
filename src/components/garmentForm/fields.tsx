@@ -180,9 +180,9 @@ export function SuggestInput({ id, value, onChange, options, placeholder, maxLen
   )
 }
 
-export function FormSection({ title, children }: { title: string; children: ReactNode }) {
+export function FormSection({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
-    <fieldset className="form-section">
+    <fieldset id={id} className="form-section">
       <legend>{title}</legend>
       <div className="form-grid">{children}</div>
     </fieldset>
@@ -190,9 +190,9 @@ export function FormSection({ title, children }: { title: string; children: Reac
 }
 
 /** A section that can stay folded: its summary says what it holds, so most garments never need opening it. */
-export function FormFold({ title, summary, defaultOpen, children }: { title: string; summary?: string; defaultOpen?: boolean; children: ReactNode }) {
+export function FormFold({ id, title, summary, defaultOpen, children }: { id?: string; title: string; summary?: string; defaultOpen?: boolean; children: ReactNode }) {
   return (
-    <details className="form-fold" open={defaultOpen}>
+    <details id={id} className="form-fold" open={defaultOpen}>
       <summary>
         <span className="form-fold-title">{title}</span>
         {summary && <span className="form-fold-summary">{summary}</span>}
