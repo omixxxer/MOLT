@@ -4,8 +4,6 @@
 
 # Molt
 
-**Tu armario, en tu móvil y solo para ti.**
-
 Cataloga tu ropa con una foto, crea outfits según el plan y el tiempo, y prepara la maleta de tus viajes.
 
 [![CI](https://github.com/omixxxer/MOLT/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/omixxxer/MOLT/actions/workflows/ci.yml)
@@ -15,6 +13,8 @@ Cataloga tu ropa con una foto, crea outfits según el plan y el tiempo, y prepar
 [![Licencia: propietaria](https://img.shields.io/badge/licencia-propietaria-lightgrey)](LICENSE)
 
 **[Abrir Molt](https://molt.omixer.workers.dev)** · [Documentación](#documentación) · [Hoja de ruta](docs/hoja-de-ruta.md)
+
+<img src="docs/img/portada.webp" alt="Tres pantallas de Molt: el armario, la propuesta de hoy y las ideas de outfit" width="100%">
 
 </div>
 
@@ -33,6 +33,18 @@ Molt es un armario virtual *local-first*. Las prendas, las fotos y los outfits s
 | **Desde un look** *(prototipo)* | Encuentra y recorta las prendas de una foto de cuerpo entero. |
 
 El detalle de cada una está en [Funcionalidades](docs/funcionalidades.md).
+
+### Quita el fondo de tus fotos
+
+<img src="docs/img/recorte.webp" alt="Tres prendas antes y después de quitarles el fondo: un vestido, un abrigo y un jersey" width="100%">
+
+### Así se ve
+
+| Mis outfits | Maleta | Historial |
+|:---:|:---:|:---:|
+| <img src="docs/img/outfits.webp" alt="Pantalla de outfits guardados" width="240"> | <img src="docs/img/viaje.webp" alt="Un viaje a Lisboa con el tiempo y la ropa de cada día" width="240"> | <img src="docs/img/historial.webp" alt="Calendario con lo que se llevó cada día" width="240"> |
+
+<sub>Capturas del armario de ejemplo de la app, con un viaje y una previsión de muestra. Las fotos de las prendas son del <a href="https://github.com/alexeygrigorev/clothing-dataset">Clothing Dataset</a> (CC0).</sub>
 
 ## Privacidad
 
