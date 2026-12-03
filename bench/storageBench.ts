@@ -3,7 +3,7 @@
 import Dexie from 'dexie'
 import { WardrobeDatabase } from '../src/db/database'
 
-const PHOTO_BYTES = 300 * 1024 // a 12 MP photo reduced to 2048 px, as the README describes
+const PHOTO_BYTES = 300 * 1024 // a 12 MP photo reduced to 2048 px, as docs/funcionalidades.md describes
 const THUMBNAIL_BYTES = 40 * 1024
 const GALLERY = 40 // garments the gallery shows first
 const RUNS = 7

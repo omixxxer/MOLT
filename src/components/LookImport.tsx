@@ -53,7 +53,7 @@ const plural = (count: number, one: string, many: string) => `${count} ${count =
 /**
  * Adds the garments of a full-body photo at once: the segmentation head finds them, MediaPipe's pose and body parts
  * (body.ts) say where each one sits on the body, SlimSAM cuts each one out, the classifier names it, and the user
- * picks which to keep. Measured on 50 looks in README («Desde un look»). The look can be saved as an outfit worn
+ * picks which to keep. Measured on 50 looks in docs/funcionalidades.md («Desde un look»). The look can be saved as an outfit worn
  * today. The whole photo (with the face) is only shown while choosing; it is never stored.
  */
 export default function LookImport({ onDone, onCancel }: LookImportProps) {

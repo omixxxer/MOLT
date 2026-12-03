@@ -5,7 +5,7 @@ import type { Garment } from '../types/domain'
 // is: the same type and colour, and nothing that contradicts it (another brand, size or composition). When both
 // have a cut-out, the colours of the cut-outs are compared too, and what the garment model sees in them (its
 // fingerprint), which tells apart garments whose fields all agree. The user decides: it is a notice, never a block.
-// Measured with bench/duplicates.html?wardrobe on 41 garments of the user (01-12-2026), see the README.
+// Measured with bench/duplicates.html?wardrobe on 41 garments of the user (01-12-2026), see docs/funcionalidades.md.
 
 /** What is known of the garment being added. */
 export interface DuplicateQuery {
