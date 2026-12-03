@@ -84,7 +84,7 @@ export function usePageHistory<Page extends string>(options: PageHistoryOptions<
 export function useBackLayer(active: boolean, onBack: () => void) {
   const latest = useRef(onBack)
   latest.current = onBack
-  const entry = useRef<number>()
+  const entry = useRef<number | undefined>(undefined)
 
   useEffect(() => {
     if (!active) return

@@ -42,5 +42,5 @@ Object.defineProperty(globalThis, 'IntersectionObserver', {
 afterEach(() => {
   cleanup()
   // The page on screen is kept in the address: each test starts on Inicio.
-  window.history.replaceState(null, '', '/')
+  if (typeof window !== 'undefined') window.history.replaceState(null, '', '/')
 })

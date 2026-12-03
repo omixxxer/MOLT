@@ -1713,3 +1713,19 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .photo-paste { display: inline-flex; align-items: center; gap: 6px; }
 .photo-drop-web { max-width: 34ch; line-height: 1.4; }
 .batch-web { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; margin: 0; font-size: var(--text-body); text-align: center; }
+/* Last, over each component's own size: on a phone everything that is tapped is at least 44 px. */
+@media (max-width: 720px), (pointer: coarse) {
+  .wordmark, .demo-banner .button, .trip-back, .category-chips button, .choice-chip, .wizard-steps button, .saved-wear { min-height: 44px; }
+  .category-chips button, .choice-chip, .trip-back { border-radius: 22px; }
+  .close-button, .icon-button, .saved-wear { min-width: 44px; min-height: 44px; }
+  .saved-back-actions { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px; }
+  .saved-back-actions .button { padding: 0 2px; }
+  .saved-remove { padding: 2px 3px; }
+  .studio-save.pulse-heart { min-width: 44px; min-height: 44px; }
+  .wizard-steps button { padding: 0 3px; }
+  .trip-add, .packing-extra button, .trip-style-switch button { min-height: 44px; }
+  .packing-extra button { min-width: 44px; }
+  .saved-back-actions .button, .saved-remove { min-height: 44px; }
+  /* The area around the words, which stay where they are. */
+  .studio-link::after { inset: -15px -8px; }
+}
