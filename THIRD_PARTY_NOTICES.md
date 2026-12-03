@@ -29,6 +29,10 @@ Las cabezas se entrenaron solo con datos cuya licencia permite uso comercial. Lo
 
 Las 12 fotos de `public/demo/` (el armario de ejemplo de «Ver cómo funciona») son del [Clothing Dataset](https://github.com/alexeygrigorev/clothing-dataset) de Alexey Grigorev ([versión reducida](https://github.com/alexeygrigorev/clothing-dataset-small), particiones `test` y `train`), con licencia [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Cada `.jpg` es la foto original; cada `.webp`, su recorte hecho con el recortador de Molt.
 
+## Ilustraciones
+
+Las ilustraciones de `public/illustrations/` son de [unDraw](https://undraw.co) (Katerina Limpitsouni), con los colores cambiados y bajo su [licencia](https://undraw.co/license): uso gratuito, también comercial, sin atribución; no permite redistribuir las ilustraciones en colecciones ni usarlas para entrenar modelos. No están cubiertas por la licencia de Molt.
+
 ## Bibliotecas incluidas en la app
 
 | Biblioteca | Licencia |
