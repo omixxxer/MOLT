@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { useBackLayer } from '../../app/backNavigation'
 import { createPortal } from 'react-dom'
 import { dragCrop, editPhoto, fitAspect, FULL_CROP, isFullCrop, rotatedSize, turn, type Aspect, type Crop, type Handle, type Rotation } from './photoEdit'
 
@@ -26,6 +27,7 @@ const PREVIEW_SIDE = 1000
  * moved as a whole, also with the arrow keys; Shift makes it larger or smaller), with the part left out darkened.
  */
 export default function PhotoEditor({ photo, onApply, onCancel }: PhotoEditorProps) {
+  useBackLayer(true, onCancel)
   const canvas = useRef<HTMLCanvasElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const area = useRef<HTMLDivElement>(null)

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useBackLayer } from '../../app/backNavigation'
 import { ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 
@@ -67,6 +68,7 @@ const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.
  * sentence. It can be skipped at any moment; the last step leads to adding one's own garments.
  */
 export default function GuidedTour({ onNavigate, onStart, onClose }: GuidedTourProps) {
+  useBackLayer(true, onClose)
   const [index, setIndex] = useState(0)
   const [rect, setRect] = useState<Rect>()
   const card = useRef<HTMLDivElement>(null)

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useBackLayer } from '../../app/backNavigation'
 import { Cancel01Icon, DiceIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { outfitName } from '../../outfits/outfitNames'
@@ -20,6 +21,7 @@ interface SaveOutfitDialogProps {
  * colour, plan and season («Cena en negro»), and «Otro nombre» gives another.
  */
 export default function SaveOutfitDialog({ garments, context, initialName, onSave, onClose }: SaveOutfitDialogProps) {
+  useBackLayer(true, onClose)
   const [variant, setVariant] = useState(0)
   const [name, setName] = useState(() => initialName ?? outfitName(garments, context))
   const [saving, setSaving] = useState(false)

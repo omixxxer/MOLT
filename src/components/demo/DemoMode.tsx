@@ -42,6 +42,8 @@ export function DemoButton({ className = 'button button-outline' }: DemoButtonPr
   )
 }
 
+const DEMO_EXPLANATION = 'Prendas de muestra con fotos reales y un viaje de ejemplo. Tu armario real no se abre ni se cambia.'
+
 interface DemoBannerProps {
   onLeave: () => void
   leaving: boolean
@@ -52,13 +54,17 @@ interface DemoBannerProps {
 /** Always on screen in the example: what it is, that the real wardrobe is untouched, and the way out. */
 export function DemoBanner({ onLeave, leaving, onTour }: DemoBannerProps) {
   return (
-    <div className="demo-banner" role="region" aria-label="Armario de ejemplo">
-      <p><strong>Armario de ejemplo.</strong> <span>Prendas de muestra con fotos reales y un viaje de ejemplo. Tu armario real no se abre ni se cambia.</span></p>
-      <div className="demo-banner-actions">
-        {onTour && <button type="button" className="button button-outline tour-button" onClick={onTour}><HugeiconsIcon icon={PlayCircleIcon} size={16} aria-hidden="true" />Repetir el recorrido</button>}
-        <button type="button" className="button button-dark" onClick={onLeave} disabled={leaving}>{leaving ? 'Saliendo…' : 'Salir del ejemplo'}</button>
+    <>
+      <div className="demo-banner" role="region" aria-label="Armario de ejemplo">
+        <p><strong>Armario de ejemplo.</strong> <span>{DEMO_EXPLANATION}</span></p>
+        <div className="demo-banner-actions">
+          {onTour && <button type="button" className="button button-outline tour-button" onClick={onTour} aria-label="Repetir el recorrido"><HugeiconsIcon icon={PlayCircleIcon} size={18} aria-hidden="true" /><span className="demo-long">Repetir el recorrido</span></button>}
+          <button type="button" className="button button-dark" onClick={onLeave} disabled={leaving} aria-label={leaving ? undefined : 'Salir del ejemplo'}>{leaving ? 'Saliendo…' : <>Salir<span className="demo-long"> del ejemplo</span></>}</button>
+        </div>
       </div>
-    </div>
+      {/* Phones: under the bar, and scrolls away with the page; only the bar stays. */}
+      <p className="demo-explanation">{DEMO_EXPLANATION}</p>
+    </>
   )
 }
 

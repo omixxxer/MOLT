@@ -1,5 +1,6 @@
 import EmptyState from './EmptyState'
 import { useCallback, useEffect, useState } from 'react'
+import { useBackLayer } from '../app/backNavigation'
 import { DemoButton } from './demo/DemoMode'
 import { Add01Icon, ArrowLeft01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -70,6 +71,7 @@ export default function TripPlanner({ garments, onAvailabilityChange, onAddGarme
     setOpenId(id)
     document.getElementById('trip-title')?.scrollIntoView?.({ block: 'start' })
   }
+  useBackLayer(openId !== undefined && Boolean(trips?.length), () => show(undefined))
 
   const open = trips?.find((trip) => trip.id === openId)
   const coming = (trips ?? []).filter((trip) => trip.endDate >= today)

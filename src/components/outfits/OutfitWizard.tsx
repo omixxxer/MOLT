@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { useBackLayer } from '../../app/backNavigation'
 import { ArrowLeft01Icon, PaintBrush01Icon, ShirtIcon, SparklesIcon, SquareIcon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
@@ -59,6 +60,9 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
   const [step, setStep] = useState<Step>(editing ? 'adjust' : startGarmentId ? 'ideas' : 'start')
   const [begin, setBegin] = useState<WizardStart>(startGarmentId ? { mode: 'garment', garmentId: startGarmentId } : { mode: 'surprise' })
   const [open, setOpen] = useState<'style' | 'garment'>()
+  // Back goes through the steps: from the studio to the ideas, and from these to how to begin.
+  useBackLayer(step !== 'start' && !editing && !startGarmentId, () => setStep('start'))
+  useBackLayer(step === 'adjust' && !editing && begin.mode !== 'empty', () => setStep('ideas'))
   const [occasion, setOccasion] = useState<OutfitTemplate>('Diario')
   const [aesthetic, setAesthetic] = useState('')
   const [category, setCategory] = useState('')

@@ -747,6 +747,7 @@ button.choice-chip { font-family: inherit; }
   .tour-card { animation: none; }
 }
 .tour-button { display: inline-flex; align-items: center; gap: 6px; }
+.demo-explanation { display: none; }
 .tour-button:disabled { cursor: progress; opacity: .7; }
 .demo-banner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -1153,7 +1154,7 @@ html:has(.card-drag-ghost), html:has(.card-drag-ghost) * { cursor: grabbing !imp
 .look-art-outline { fill: none; stroke: var(--lavender); stroke-width: 2; stroke-dasharray: 6 5; animation: look-dash 1.8s linear infinite; }
 .look-art-tag line { stroke: var(--lavender); stroke-width: 1.5; }
 .look-art-tag rect { fill: var(--ink); }
-.look-art-tag text { fill: var(--white); font-size: 11px; font-weight: 650; text-anchor: middle; }
+.look-art-tag text { fill: var(--white); font-size: 15px; font-weight: 650; text-anchor: middle; }
 .look-hero:hover .look-art-tag rect { fill: var(--lavender); }
 @keyframes look-dash { to { stroke-dashoffset: -22; } }
 
@@ -1217,7 +1218,7 @@ html:has(.card-drag-ghost), html:has(.card-drag-ghost) * { cursor: grabbing !imp
 @media (max-width: 720px) {
   .look-title { font-size: 22px; }
   .look-hero { grid-template-columns: 1fr; gap: 14px; padding: 20px 16px; text-align: left; }
-  .look-hero-art .look-art { max-width: 150px; }
+  .look-hero-art .look-art { max-width: 240px; }
   .look-hero-title { font-size: 25px; }
   .look-hero .photo-drop-actions { width: 100%; }
   .look-hero .photo-drop-actions .button { flex: 1; }
@@ -1713,3 +1714,45 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .photo-paste { display: inline-flex; align-items: center; gap: 6px; }
 .photo-drop-web { max-width: 34ch; line-height: 1.4; }
 .batch-web { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; margin: 0; font-size: var(--text-body); text-align: center; }
+/* Last, over each component's own size: on a phone everything that is tapped is at least 44 px. */
+@media (max-width: 720px), (pointer: coarse) {
+  .wordmark, .demo-banner .button, .trip-back, .category-chips button, .choice-chip, .wizard-steps button, .saved-wear { min-height: 44px; }
+  .category-chips button, .choice-chip, .trip-back { border-radius: 22px; }
+  .close-button, .icon-button, .saved-wear { min-width: 44px; min-height: 44px; }
+  .saved-back-actions { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px; }
+  .saved-back-actions .button { padding: 0 2px; }
+  .saved-remove { padding: 2px 3px; }
+  .studio-save.pulse-heart { min-width: 44px; min-height: 44px; }
+  .wizard-steps button { padding: 0 3px; }
+  .trip-add, .packing-extra button, .trip-style-switch button { min-height: 44px; }
+  .packing-extra button { min-width: 44px; }
+  .saved-back-actions .button, .saved-remove { min-height: 44px; }
+  /* The area around the words, which stay where they are. */
+  .studio-link::after { inset: -15px -8px; }
+}
+
+/* A garment's empty fields are not listed: one line says which, with the way to fill them in. */
+.detail-missing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-top: 14px; padding: 10px 14px; border-radius: 10px; background: var(--soft-surface); }
+.detail-missing p { flex: 1 1 150px; margin: 0; font-size: var(--text-body); line-height: 1.45; }
+.detail-panel .form-section, .detail-panel .form-fold { scroll-margin-top: 12px; }
+
+/* Phones: the top of the screen is for the content. A one-line header and, in the example, a one-line bar that
+   stays, its explanation under it scrolling away with the page. The wardrobe's search bar sticks under the notice, not behind it. */
+@media (max-width: 720px) {
+  .app-header { min-height: 52px; padding: 3px 16px; gap: 12px; }
+  .molt-mark { width: 28px; height: 28px; margin-right: 8px; }
+  .privacy-note { gap: 6px; white-space: nowrap; }
+  .screen-content { min-height: calc(100vh - 52px); padding-top: 20px; }
+  .page-heading { gap: 12px; margin-bottom: 16px; }
+  .page-intro { margin-top: 4px; }
+  .demo-banner { flex-wrap: nowrap; margin: 0; padding: 4px 16px; border-width: 0 0 1px; border-radius: 0; }
+  .demo-banner p { flex: 1 1 auto; min-width: 0; }
+  .demo-banner p > span { display: none; }
+  .demo-explanation { display: block; margin: 0; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--soft-surface); font-size: 13px; line-height: 1.35; }
+  .demo-banner .demo-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .demo-banner-actions { flex: none; flex-wrap: nowrap; }
+  .demo-banner .tour-button { width: 44px; padding: 0; }
+  .app-shell:has(.demo-banner) .wardrobe-toolbar { top: 53px; }
+  html:has(.demo-banner) { scroll-padding-top: 65px; }
+  html:has(.demo-banner):has(.wardrobe-toolbar) { scroll-padding-top: 185px; }
+}
