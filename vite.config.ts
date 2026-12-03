@@ -27,7 +27,9 @@ export default defineConfig({
         // MediaPipe's WebAssembly loader is cached when first used (src/sw.ts); local test photos never ship.
         globIgnores: ['**/vision_wasm_internal-*.js', 'test-photos/**', 'bench/**']
       },
-      registerType: 'autoUpdate',
+      // Registered by src/appUpdate.ts, which says there is a new version instead of reloading on its own.
+      registerType: 'prompt',
+      injectRegister: null,
       includeAssets: ['icons/favicon-48.png', 'icons/apple-touch-icon-180.png'],
       manifest: {
         name: 'Molt — Armario virtual',

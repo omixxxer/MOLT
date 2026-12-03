@@ -12,6 +12,7 @@ import { keepSharedPhotos, SHARE_ACTION, SHARED_PARAM } from './sharedPhotos'
 declare const self: {
   __WB_MANIFEST: Array<string | { url: string; revision: string | null }>
   skipWaiting(): Promise<void>
+  addEventListener(type: 'message', listener: (event: MessageEvent) => void): void
 }
 
 const isolation = {
@@ -24,7 +25,10 @@ const isolation = {
   }
 }
 
-void self.skipWaiting()
+// A new version waits for «Actualizar» (src/appUpdate.ts), or for every window of the app to be closed.
+self.addEventListener('message', (event) => {
+  if ((event.data as { type?: string } | null)?.type === 'SKIP_WAITING') void self.skipWaiting()
+})
 clientsClaim()
 
 addPlugins([isolation])

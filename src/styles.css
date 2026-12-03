@@ -78,6 +78,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 .page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 40px; }
 .page-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.update-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0 0 24px; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--lavender); border-radius: 8px; background: var(--soft-surface); font-size: var(--text-body); }
 .export-note { margin: -24px 0 28px; color: var(--ink); font-size: var(--text-label); line-height: 1.6; }
 .data-menu { position: relative; }
 .data-menu > summary { cursor: pointer; list-style: none; }
