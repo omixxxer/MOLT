@@ -364,6 +364,24 @@ describe('TripPlanner', () => {
     expect(await screen.findByLabelText('Destino')).toBeInTheDocument()
   })
 
+  it('deletes the chosen trips from the list, after asking, without opening them', async () => {
+    stubService()
+    const place = (name: string) => ({ name, latitude: 1, longitude: 1 })
+    await database.trips.bulkPut([storedTrip(), storedTrip({ id: 'b', place: place('Lisboa') }), storedTrip({ id: 'c', place: place('París') })])
+    const { user } = setup()
+    await user.click(await screen.findByRole('button', { name: 'Seleccionar' }))
+    expect(screen.getByRole('button', { name: 'Eliminar' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: /Seleccionar el viaje a Valencia/ }))
+    await user.click(screen.getByRole('button', { name: /Seleccionar el viaje a Lisboa/ }))
+    await user.click(screen.getByRole('button', { name: 'Eliminar' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancelar' }))
+    expect(await database.trips.count()).toBe(3)
+    await user.click(screen.getByRole('button', { name: 'Eliminar' }))
+    await user.click(await screen.findByRole('button', { name: 'Eliminar 2 viajes' }))
+    await waitFor(async () => expect((await database.trips.toArray()).map((trip) => trip.id)).toEqual(['c']))
+    expect(await screen.findByRole('button', { name: /Abrir el viaje a París/ })).toBeInTheDocument()
+  })
+
   it('says what went wrong when the service cannot be reached', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
     const { user } = setup()

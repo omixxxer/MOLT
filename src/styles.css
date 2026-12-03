@@ -795,7 +795,7 @@ button.choice-chip { font-family: inherit; }
 .calendar-header p { margin: 0; font-size: var(--text-label); }
 .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .calendar-weekday { padding-bottom: 4px; font-size: var(--text-small); font-weight: 650; text-align: center; }
-.calendar-day { position: relative; display: block; aspect-ratio: 4 / 5; min-width: 0; padding: 0; overflow: hidden; border: 2px solid transparent; border-radius: 8px; background: rgba(248, 246, 251, .75); }
+.calendar-day { position: relative; display: block; aspect-ratio: 4 / 5; min-width: 0; padding: 0; overflow: hidden; border: 2px solid var(--lavender-soft); border-radius: 8px; background: var(--white); }
 .calendar-day:disabled { cursor: default; background: transparent; opacity: .4; }
 .calendar-day:not(:disabled):hover { border-color: var(--lavender); }
 .calendar-day[aria-pressed=true] { border-color: var(--ink); }
@@ -1756,3 +1756,12 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
   html:has(.demo-banner) { scroll-padding-top: 65px; }
   html:has(.demo-banner):has(.wardrobe-toolbar) { scroll-padding-top: 185px; }
 }
+
+/* Choosing trips to delete from the list: a mark on each card and a bar with what to do with them. */
+.trip-planner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.trip-card { position: relative; }
+.trip-card-check { position: absolute; z-index: 1; top: 10px; right: 10px; display: grid; place-items: center; width: 30px; height: 30px; border: 2px solid var(--ink); border-radius: 50%; background: var(--white); color: var(--white); }
+.trip-card-button[aria-pressed=true] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
+.trip-card-button[aria-pressed=true] .trip-card-check { background: var(--ink); }
+.trip-select-dock .batch-dock-row > div { display: flex; gap: 8px; }
+.trip-select-dock .button:disabled { cursor: not-allowed; }
