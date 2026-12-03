@@ -747,6 +747,7 @@ button.choice-chip { font-family: inherit; }
   .tour-card { animation: none; }
 }
 .tour-button { display: inline-flex; align-items: center; gap: 6px; }
+.demo-explanation { display: none; }
 .tour-button:disabled { cursor: progress; opacity: .7; }
 .demo-banner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -1735,8 +1736,8 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .detail-missing p { flex: 1 1 150px; margin: 0; font-size: var(--text-body); line-height: 1.45; }
 .detail-panel .form-section, .detail-panel .form-fold { scroll-margin-top: 12px; }
 
-/* Phones: the top of the screen is for the content. A one-line header and, in the example, a one-line notice; its
-   explanation stays for screen readers. The wardrobe's search bar sticks under the notice, not behind it. */
+/* Phones: the top of the screen is for the content. A one-line header and, in the example, a one-line bar that
+   stays, its explanation under it scrolling away with the page. The wardrobe's search bar sticks under the notice, not behind it. */
 @media (max-width: 720px) {
   .app-header { min-height: 52px; padding: 3px 16px; gap: 12px; }
   .molt-mark { width: 28px; height: 28px; margin-right: 8px; }
@@ -1746,7 +1747,9 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
   .page-intro { margin-top: 4px; }
   .demo-banner { flex-wrap: nowrap; margin: 0; padding: 4px 16px; border-width: 0 0 1px; border-radius: 0; }
   .demo-banner p { flex: 1 1 auto; min-width: 0; }
-  .demo-banner p > span, .demo-banner .demo-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .demo-banner p > span { display: none; }
+  .demo-explanation { display: block; margin: 0; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--soft-surface); font-size: 13px; line-height: 1.35; }
+  .demo-banner .demo-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .demo-banner-actions { flex: none; flex-wrap: nowrap; }
   .demo-banner .tour-button { width: 44px; padding: 0; }
   .app-shell:has(.demo-banner) .wardrobe-toolbar { top: 53px; }

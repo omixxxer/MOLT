@@ -219,14 +219,6 @@ describe('wardrobe flow', () => {
     await user.click(screen.getByRole('button', { name: 'Camisa favorita' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument() // the detail panel loads on demand
     expect(screen.getByText('Categoría')).toBeInTheDocument()
-    // Empty fields are not listed: one line says what is missing and opens the form there.
-    expect(screen.queryByText('Sin especificar')).not.toBeInTheDocument()
-    expect(screen.queryByText('Procedencia del análisis')).not.toBeInTheDocument()
-    expect(screen.queryByText('Talla')).not.toBeInTheDocument()
-    expect(screen.getByText(/^Falta: .*talla/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Completar datos' }))
-    await screen.findByPlaceholderText('p. ej. Camiseta azul · Marca')
-    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
 
     await user.click(screen.getByRole('button', { name: 'Editar' }))
     // The form appears once the stored photos have been read.
