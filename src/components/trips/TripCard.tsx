@@ -1,3 +1,5 @@
+import { Tick02Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { useEffect, useMemo, useState } from 'react'
 import { packingGroups, tripDates } from '../../trips/packingPlan'
 import { coverImage } from '../../trips/destinationPhoto'
@@ -11,6 +13,8 @@ interface TripCardProps {
   garments: Garment[]
   today: string
   onOpen: () => void
+  /** While choosing trips to delete: touching the card chooses it instead of opening it. */
+  selected?: boolean
 }
 
 const DAY_MS = 86_400_000
@@ -28,7 +32,7 @@ export function tripWhen(trip: Pick<Trip, 'startDate' | 'endDate'>, today: strin
 }
 
 /** A trip on the list of trips: its photo or drawing, where and when, and how much is already packed. */
-export default function TripCard({ trip, garments, today, onOpen }: TripCardProps) {
+export default function TripCard({ trip, garments, today, onOpen, selected }: TripCardProps) {
   const scene = useMemo(() => sceneFor(trip), [trip])
   const groups = useMemo(() => packingGroups(garments, trip.days, trip.extraGarmentIds), [garments, trip.days, trip.extraGarmentIds])
   const items = groups.flatMap((group) => group.items)
@@ -47,7 +51,14 @@ export default function TripCard({ trip, garments, today, onOpen }: TripCardProp
   const finished = trip.endDate < today
   return (
     <li className="trip-card" data-finished={finished ? '' : undefined}>
-      <button type="button" className="trip-card-button" onClick={onOpen} aria-label={`Abrir el viaje a ${trip.place.name}, ${tripDates(trip)}`}>
+      <button
+        type="button"
+        className="trip-card-button"
+        onClick={onOpen}
+        aria-pressed={selected}
+        aria-label={`${selected === undefined ? 'Abrir' : 'Seleccionar'} el viaje a ${trip.place.name}, ${tripDates(trip)}`}
+      >
+        {selected !== undefined && <span className="trip-card-check" aria-hidden="true">{selected && <HugeiconsIcon icon={Tick02Icon} size={18} />}</span>}
         <span className="trip-card-art" aria-hidden="true">
           {coverUrl ? <img src={coverUrl} alt="" /> : <TripScene scene={scene} />}
         </span>

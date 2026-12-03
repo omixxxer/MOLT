@@ -8,6 +8,7 @@ import { database } from '../db/database'
 import type { Garment, Trip } from '../types/domain'
 import { dayFromToday } from '../weather/openMeteo'
 import { emptyOutfitData, loadOutfitData, type OutfitData } from './outfits/outfitData'
+import { askConfirm } from './confirmDialog'
 import TripCard from './trips/TripCard'
 import TripForm from './trips/TripForm'
 import TripView from './trips/TripView'
@@ -29,6 +30,8 @@ export default function TripPlanner({ garments, onAvailabilityChange, onAddGarme
   /** undefined: the list of trips. */
   const [openId, setOpenId] = useState<string | 'new'>()
   const [data, setData] = useState<OutfitData>(emptyOutfitData)
+  /** The trips chosen to delete from the list; undefined while not choosing. */
+  const [chosen, setChosen] = useState<string[]>()
   const [error, setError] = useState('')
   const today = dayFromToday(0)
 
@@ -67,11 +70,43 @@ export default function TripPlanner({ garments, onAvailabilityChange, onAddGarme
     }
   }
 
+  async function removeChosen(ids: string[]) {
+    const only = ids.length === 1 ? trips?.find((trip) => trip.id === ids[0]) : undefined
+    const what = only ? `el viaje a ${only.place.name}` : `${ids.length} viajes`
+    if (!await askConfirm(`¿Eliminar ${what}? No se puede deshacer. Las prendas siguen en tu armario.`, only ? 'Eliminar viaje' : `Eliminar ${ids.length} viajes`)) return
+    setError('')
+    try {
+      await database.trips.bulkDelete(ids)
+      const remaining = (trips ?? []).filter((trip) => !ids.includes(trip.id))
+      setTrips(remaining)
+      setChosen(undefined)
+      if (!remaining.length) setOpenId('new')
+    } catch {
+      setError(ids.length === 1 ? 'No se pudo eliminar el viaje.' : 'No se pudieron eliminar los viajes.')
+    }
+  }
+
+  function card(trip: Trip) {
+    return (
+      <TripCard
+        key={trip.id}
+        trip={trip}
+        garments={garments}
+        today={today}
+        selected={chosen?.includes(trip.id)}
+        onOpen={() => chosen
+          ? setChosen(chosen.includes(trip.id) ? chosen.filter((id) => id !== trip.id) : [...chosen, trip.id])
+          : show(trip.id)}
+      />
+    )
+  }
+
   function show(id: string | 'new' | undefined) {
     setOpenId(id)
     document.getElementById('trip-title')?.scrollIntoView?.({ block: 'start' })
   }
   useBackLayer(openId !== undefined && Boolean(trips?.length), () => show(undefined))
+  useBackLayer(chosen !== undefined, () => setChosen(undefined))
 
   const open = trips?.find((trip) => trip.id === openId)
   const coming = (trips ?? []).filter((trip) => trip.endDate >= today)
@@ -87,9 +122,14 @@ export default function TripPlanner({ garments, onAvailabilityChange, onAddGarme
       <div className="trip-planner-head">
         <h1 id="trip-title">Maleta<span>.</span></h1>
         {trips && trips.length > 0 && openId === undefined && garments.length > 0 && (
-          <StarButton onClick={() => show('new')}>
-            <HugeiconsIcon icon={Add01Icon} size={15} />Nuevo viaje
-          </StarButton>
+          chosen
+            ? <button type="button" className="button button-outline" onClick={() => setChosen(undefined)}>Cancelar</button>
+            : <div className="trip-planner-actions">
+                <button type="button" className="button button-outline" onClick={() => setChosen([])}>Seleccionar</button>
+                <StarButton onClick={() => show('new')}>
+                  <HugeiconsIcon icon={Add01Icon} size={15} />Nuevo viaje
+                </StarButton>
+              </div>
         )}
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -109,11 +149,11 @@ export default function TripPlanner({ garments, onAvailabilityChange, onAddGarme
               <section aria-labelledby="trips-coming">
                 <h2 id="trips-coming" className="trip-home-title">En curso y próximos</h2>
                 <ul className="trip-cards">
-                  {coming.map((trip) => <TripCard key={trip.id} trip={trip} garments={garments} today={today} onOpen={() => show(trip.id)} />)}
+                  {coming.map(card)}
                 </ul>
               </section>
             )}
-            {coming.length === 0 && (
+            {coming.length === 0 && !chosen && (
               <section className="trip-home-empty">
                 <p>No tienes ningún viaje por delante.</p>
                 <button type="button" className="button button-dark" onClick={() => show('new')}><HugeiconsIcon icon={Add01Icon} size={15} />Preparar un viaje</button>
@@ -123,9 +163,20 @@ export default function TripPlanner({ garments, onAvailabilityChange, onAddGarme
               <section aria-labelledby="trips-past">
                 <h2 id="trips-past" className="trip-home-title">Pasados</h2>
                 <ul className="trip-cards trip-cards-past">
-                  {past.map((trip) => <TripCard key={trip.id} trip={trip} garments={garments} today={today} onOpen={() => show(trip.id)} />)}
+                  {past.map(card)}
                 </ul>
               </section>
+            )}
+            {chosen && (
+              <div className="batch-dock trip-select-dock" role="group" aria-label="Viajes seleccionados">
+                <div className="batch-dock-row">
+                  <span role="status">{chosen.length === 0 ? 'Toca los viajes' : chosen.length === 1 ? '1 viaje' : `${chosen.length} viajes`}</span>
+                  <div>
+                    <button type="button" className="button button-outline" onClick={() => setChosen(chosen.length === trips.length ? [] : trips.map((trip) => trip.id))}>{chosen.length === trips.length ? 'Ninguno' : 'Todos'}</button>
+                    <button type="button" className="button button-danger" disabled={chosen.length === 0} onClick={() => void removeChosen(chosen)}>Eliminar</button>
+                  </div>
+                </div>
+              </div>
             )}
           </div>
         )}
