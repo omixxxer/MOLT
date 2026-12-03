@@ -1,3 +1,4 @@
+import { setUnsavedWork } from '../../appUpdate'
 import { SURE_CATEGORY, SURE_SUBCATEGORY } from '../../ai/confidence'
 import { useSyncExternalStore } from 'react'
 import { addPhoto, isLabelPhoto, type PhotoGroup } from '../../ai/batchGrouping'
@@ -68,6 +69,7 @@ let generation = 0
 
 function set(update: Partial<BatchState>) {
   state = { ...state, ...update }
+  setUnsavedWork(state.photos.length > 0)
   for (const listener of listeners) listener()
 }
 

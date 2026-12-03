@@ -17,6 +17,7 @@ import { DemoAddNotice, DemoBanner, DemoButton } from '../components/demo/DemoMo
 import { isDemo, takeAfterDemo, takeTourRequest } from '../demo/demoMode'
 import type { TourPage } from '../components/demo/GuidedTour'
 import StarButton from '../components/StarButton'
+import UpdateNotice from '../components/UpdateNotice'
 import { SHARED_PARAM, takeSharedPhotos } from '../sharedPhotos'
 
 type Page = 'home' | 'wardrobe' | 'add' | 'batch' | 'look' | 'outfits' | 'history' | 'packing'
@@ -286,6 +287,8 @@ function App() {
         {tourOpen && !loading && <Suspense fallback={null}><GuidedTour onNavigate={tourNavigate} onStart={() => exitDemo('batch')} onClose={() => setTourOpen(false)} /></Suspense>}
         <main className="screen-content">
           {error && <div className="alert" role="alert">{error}</div>}
+          {/* Only where reloading loses nothing: never over a form, an outfit or a trip being edited. */}
+          {(page === 'home' || page === 'wardrobe') && !selectedGarment && <UpdateNotice />}
           {/* One per page: a failed screen leaves the navigation working, and going to another page recovers. */}
           <ErrorBoundary key={page}>
           {page === 'home' && (
