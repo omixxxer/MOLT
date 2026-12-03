@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useBackLayer } from '../../app/backNavigation'
 import { Cancel01Icon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { garmentCategories, type Garment } from '../../types/domain'
@@ -17,6 +18,7 @@ interface SuitcasePickerProps {
 
 /** The wardrobe, to put garments in the suitcase that no day of the plan wears, or take them out again. */
 export default function SuitcasePicker({ garments, inPlan, added, onToggle, onClose }: SuitcasePickerProps) {
+  useBackLayer(true, onClose)
   const dialog = useRef<HTMLDivElement>(null)
   const [category, setCategory] = useState<string>('')
 

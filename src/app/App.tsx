@@ -3,6 +3,7 @@ import { pageIcons } from '../components/pageIcons'
 import { Search01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react'
+import { pageFromHash, usePageHistory } from './backNavigation'
 import { garmentRepository } from '../db/garmentRepository'
 import { requestPersistentStorage } from '../db/storageHealth'
 import GarmentCard from '../components/GarmentCard'
@@ -70,6 +71,9 @@ const pageHrefs: Record<Page, string> = {
   packing: '#maleta'
 }
 
+/** The address of each page, so reloading opens it again. */
+const pageAddresses: Record<Page, string> = { ...pageHrefs, add: '#anadir', batch: '#anadir-varias', look: '#anadir-look' }
+
 // Where the wardrobe is kept. Processing and the optional copies are told apart in the privacy page.
 const localStorageMessage = 'Tu armario se guarda en este navegador. Las fotos se analizan aquí.'
 
@@ -93,7 +97,8 @@ function lastAddPage(): AddPage {
 
 function App() {
   // Coming out of the example from the tour's last step: straight to adding garments.
-  const [page, setPage] = useState<Page>(() => takeAfterDemo() ?? 'home')
+  const [page, setPage] = useState<Page>(() => takeAfterDemo() ?? pageFromHash(pageAddresses) ?? 'home')
+  usePageHistory({ page, hashes: pageAddresses, onPage: setPage, passing: isAddPage })
   useEffect(() => {
     if (!isAddPage(page)) return
     try { localStorage.setItem(LAST_ADD_KEY, page) } catch { /* private window: it opens «Una prenda» next time */ }
@@ -114,7 +119,7 @@ function App() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     if (!params.has(SHARED_PARAM)) return
-    window.history.replaceState(null, '', window.location.pathname + window.location.hash)
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.hash)
     void takeSharedPhotos().then((files) => {
       if (files.length === 1) {
         setSharedPhotos(files)
@@ -281,7 +286,7 @@ function App() {
       <ClickSpark sparkColor="#9786BC" sparkSize={9} sparkRadius={20} sparkCount={7} sparkWidth={1.5} duration={380} style={{ height: 'auto' }}>
       <div className="app-shell">
         <header className="app-header">
-          <a className="wordmark" href="#inicio" onClick={() => setPage('home')} aria-label="Molt, ir al inicio">
+          <a className="wordmark" href="#inicio" onClick={(event) => { event.preventDefault(); setPage('home') }} aria-label="Molt, ir al inicio">
             <MoltMark />
             Molt<span aria-hidden="true">.</span>
           </a>

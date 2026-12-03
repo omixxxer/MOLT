@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useBackLayer } from '../../app/backNavigation'
 import { Cancel01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { garmentLabel } from '../OutfitBoard'
@@ -23,6 +24,7 @@ interface GarmentPickerProps {
 
 /** Chooses a garment for a place in the outfit, those that go best with the rest first. */
 export default function GarmentPicker({ title, options, unavailable, current, canRemove, onPick, onRemove, onAvailability, onClose }: GarmentPickerProps) {
+  useBackLayer(true, onClose)
   const dialog = useRef<HTMLDivElement>(null)
 
   useEffect(() => {

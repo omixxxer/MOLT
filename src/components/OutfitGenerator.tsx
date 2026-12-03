@@ -1,5 +1,6 @@
 import EmptyState from './EmptyState'
 import { useCallback, useEffect, useState } from 'react'
+import { useBackLayer } from '../app/backNavigation'
 import { DemoButton } from './demo/DemoMode'
 import { Add01Icon, ArrowLeft01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -90,6 +91,7 @@ export default function OutfitGenerator({ garments, onAvailabilityChange, onAddG
     setView(next)
     document.getElementById('outfits-title')?.scrollIntoView?.({ block: 'start' })
   }
+  useBackLayer(view === 'studio' && garments.length > 0, () => show('saved'))
 
   return (
     <section className="feature-screen outfit-generator" aria-labelledby="outfits-title">

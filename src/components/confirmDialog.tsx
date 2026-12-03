@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useBackLayer } from '../app/backNavigation'
 import { createRoot } from 'react-dom/client'
 
 interface ConfirmDialogProps {
@@ -10,6 +11,7 @@ interface ConfirmDialogProps {
 function ConfirmDialog({ message, confirmLabel, onAnswer }: ConfirmDialogProps) {
   const cancel = useRef<HTMLButtonElement>(null)
   const accept = useRef<HTMLButtonElement>(null)
+  useBackLayer(true, () => onAnswer(false))
 
   useEffect(() => {
     cancel.current?.focus()

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useBackLayer } from '../app/backNavigation'
 import { europeanEquivalent } from '../ai/labelParser'
 import { categoryIdForLabel } from '../ml/taxonomy'
 import { askConfirm } from './confirmDialog'
@@ -23,6 +24,8 @@ function formatDate(date: string) {
 export default function GarmentDetailPanel({ garment, onClose, onSave, onDelete, onCreateOutfit }: GarmentDetailPanelProps) {
   const panelRef = useRef<HTMLElement>(null)
   const [isEditing, setIsEditing] = useState(false)
+  useBackLayer(true, onClose)
+  useBackLayer(isEditing, () => setIsEditing(false))
   const [deleteError, setDeleteError] = useState('')
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0)
   // A US or UK size is kept as written; its approximate European size is shown next to it.

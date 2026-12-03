@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useBackLayer } from '../../app/backNavigation'
 import { Cancel01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { MODEL_DOWNLOAD_SIZE } from '../../ai/clothingAnalyzer'
@@ -8,6 +9,7 @@ import { MODEL_DOWNLOAD_SIZE } from '../../ai/clothingAnalyzer'
  * so a garment half filled in is never left behind.
  */
 export default function AnalysisHelp({ onClose }: { onClose: () => void }) {
+  useBackLayer(true, onClose)
   const close = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
