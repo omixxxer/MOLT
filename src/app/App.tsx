@@ -1,4 +1,5 @@
 import EmptyState from '../components/EmptyState'
+import { pageIcons } from '../components/pageIcons'
 import { Search01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react'
@@ -46,12 +47,16 @@ type PillItem = {
   icon: ReactNode
 }
 
+const navIcon = (page: keyof typeof pageIcons) => (
+  <span className="pill-nav__icon" aria-hidden="true"><HugeiconsIcon icon={pageIcons[page]} size={18} strokeWidth={2} /></span>
+)
+
 const navigation: PillItem[] = [
-  { label: 'Inicio', href: '#inicio', icon: <span className="pill-nav__icon" aria-hidden="true">◉</span> },
-  { label: 'Armario', href: '#armario', icon: <span className="pill-nav__icon" aria-hidden="true">▦</span> },
-  { label: 'Outfits', href: '#outfits', icon: <span className="pill-nav__icon" aria-hidden="true">✳</span> },
-  { label: 'Historial', href: '#historial', icon: <span className="pill-nav__icon" aria-hidden="true">◷</span> },
-  { label: 'Maleta', href: '#maleta', icon: <span className="pill-nav__icon pill-nav__icon--luggage" aria-hidden="true" /> }
+  { label: 'Inicio', href: '#inicio', icon: navIcon('inicio') },
+  { label: 'Armario', href: '#armario', icon: navIcon('armario') },
+  { label: 'Outfits', href: '#outfits', icon: navIcon('outfits') },
+  { label: 'Historial', href: '#historial', icon: navIcon('historial') },
+  { label: 'Maleta', href: '#maleta', icon: navIcon('maleta') }
 ]
 
 const pageHrefs: Record<Page, string> = {

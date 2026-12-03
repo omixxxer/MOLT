@@ -156,6 +156,7 @@ h1, h2, p { margin-top: 0; }
   background: var(--soft-surface);
   font-size: 28px;
 }
+.empty-drawing { width: min(240px, 70%); height: 180px; margin: 0 0 18px; object-fit: contain; }
 .empty-state .eyebrow { margin-bottom: 10px; }
 .empty-state h2, .coming-soon h2 { margin: 0 0 10px; font-family: var(--serif); font-size: 26px; font-weight: 500; }
 .empty-state > p:not(.eyebrow), .coming-soon p { max-width: 380px; margin: 0 0 20px; color: var(--ink); font-size: var(--text-label); line-height: 1.7; }
@@ -196,7 +197,6 @@ h1, h2, p { margin-top: 0; }
 /* Under the actions: the guided tour and, in an empty wardrobe, importing a backup. */
 .empty-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 18px; margin-top: 16px; }
 .empty-links .studio-link { margin: 0; }
-.empty-mark .pill-nav__icon--luggage { width: 1em; height: 1em; }
 .empty-search { min-height: 240px; }
 
 /* The ways of adding garments, as tabs. */
@@ -535,17 +535,7 @@ button.photo-stage-pill { text-decoration: underline; }
 .icon-button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--mist); border-radius: 50%; background: var(--white); transition: background-color .18s ease; }
 .icon-button:hover { background: var(--mist); }
 
-/* A drawn icon in the navigation (Maleta): the image only gives the shape; it takes the colour of the text, light on
-   the bar and dark on the active pill. */
-.pill-nav__icon--luggage {
-  display: inline-block;
-  width: 1.15em;
-  height: 1.15em;
-  vertical-align: -0.2em;
-  background-color: currentColor;
-  -webkit-mask: url('/icons/nav-maleta.png') center / contain no-repeat;
-  mask: url('/icons/nav-maleta.png') center / contain no-repeat;
-}
+.pill-nav__icon { display: inline-grid; place-items: center; }
 
 .outfit-folds { margin-top: 26px; }
 .outfit-folds label.form-field, .trip-form label.form-field { font-size: var(--text-label); font-weight: 650; }
@@ -1268,19 +1258,21 @@ html:has(.card-drag-ghost), html:has(.card-drag-ghost) * { cursor: grabbing !imp
   .add-modes { display: flex; width: 100%; }
   .add-modes button { flex: 1 1 auto; padding: 0 6px; }
 
-  /* The bottom navigation fills the width: five equal places, the words alone. */
+  /* The bottom navigation fills the width: five equal places, each icon over its word. */
   .molt-pill-nav {
     --pn-h: 56px !important;
     --pn-inner: 48px !important;
     --pn-x: 0px !important;
-    --pn-font: 14px !important;
+    --pn-font: 13px !important;
     width: calc(100vw - 24px);
   }
   .molt-pill-nav .pill-nav__bar, .molt-pill-nav .pill-nav__track { flex: 1; width: 100%; }
   .molt-pill-nav .pill-nav__slot, .molt-pill-nav .pill-nav__ink-item { flex: 1 1 0; }
   .molt-pill-nav .pill-nav__item { width: 100%; font-weight: 600; }
   .molt-pill-nav .pill-nav__ink-item { font-weight: 600; }
-  .molt-pill-nav .pill-nav__icon { display: none; }
+  .molt-pill-nav .pill-nav__item { --pn-roll: 48px !important; }
+  .molt-pill-nav .pill-nav__face, .molt-pill-nav .pill-nav__face-alt, .molt-pill-nav .pill-nav__ink-item { flex-direction: column; gap: 1px; line-height: 1.15; }
+  .molt-pill-nav .pill-nav__icon { display: grid; place-items: center; height: 20px; font-size: 17px; }
 
   /* Bars that sit on top of the navigation. */
   .garment-form > .form-footer, .studio-actions, .batch-dock { bottom: calc(82px + env(safe-area-inset-bottom)); }
