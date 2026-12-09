@@ -540,6 +540,12 @@ function climateNotes(garments: Garment[], context: OutfitContext, thermal: numb
   return { reasons, warnings }
 }
 
+function styledReason(garments: Garment[], style?: string) {
+  if (!style) return ''
+  const count = garments.filter((garment) => isMainPiece(garment) && hasStyle(garment, style)).length
+  return count === 0 ? '' : count === 1 ? `Una prenda de estética «${style}»` : `Estética «${style}» en ${count} prendas`
+}
+
 /** Scores any set of garments, generated or put together by the user. */
 export function scoreOutfit(garments: Garment[], context: OutfitContext, options: OutfitGenerationOptions = {}): OutfitCandidate {
   const harmony = colorHarmony(garments)
@@ -547,7 +553,10 @@ export function scoreOutfit(garments: Garment[], context: OutfitContext, options
   const layered = topLayers(garments).under
   const scores = {
     occasion: occasionScore(garments, context),
-    visualStyle: harmony.score * 0.5 + styleCompatibility(garments, context.desiredStyle) * 0.2 + patterns * 0.3,
+    // An aesthetic asked for («Por estilo») weighs as much as the colours: it is what the user came for.
+    visualStyle: context.desiredStyle
+      ? harmony.score * 0.35 + styleCompatibility(garments, context.desiredStyle) * 0.4 + patterns * 0.25
+      : harmony.score * 0.5 + styleCompatibility(garments, context.desiredStyle) * 0.2 + patterns * 0.3,
     thermal: thermalScore(garments, context),
     preference: preferenceScore(garments, options),
     rotation: rotationScore(garments, options)
@@ -567,7 +576,7 @@ export function scoreOutfit(garments: Garment[], context: OutfitContext, options
     ...climate.reasons,
     harmony.reason,
     garments.filter((garment) => garment.pattern && normalize(garment.pattern) !== 'liso').length === 1 && patterns === 88 ? 'Un solo estampado' : '',
-    context.desiredStyle && garments.some((garment) => garment.styles.some((style) => normalize(style) === normalize(context.desiredStyle!))) ? `Estética ${context.desiredStyle.toLocaleLowerCase('es')}` : '',
+    styledReason(garments, context.desiredStyle),
     forgotten ? 'Recupera una prenda que hace tiempo que no usas' : ''
   ].filter(Boolean)
   const warnings = [
@@ -586,6 +595,23 @@ export function fitLabel(score: number) {
 
 function fitsFormal(garment: Garment) {
   return !garment.dressLevels.length || garment.dressLevels.includes('Formal')
+}
+
+/** Whether the garment carries the aesthetic asked for («Minimalista»…). */
+function hasStyle(garment: Garment, style: string) {
+  const target = normalize(style)
+  return garment.styles.some((item) => normalize(item) === target)
+}
+
+/** The pieces that make an outfit's look; accessories and jewellery only finish it. */
+function isMainPiece(garment: Garment) {
+  return garment.role !== 'Accesorio' && garment.role !== 'Joya'
+}
+
+/** Two levels or more away from the plan: tracksuit bottoms to dress up, a suit for sport. Unknown is no misfit. */
+function farFromPlan(garment: Garment, context: OutfitContext) {
+  const target = TEMPLATE_LEVEL[context.occasion as OutfitTemplate]
+  return Boolean(target && garment.dressLevels.length && levelFit(garment, target) <= 35)
 }
 
 /** Identifies a combination of garments, whatever their order. */
@@ -645,7 +671,11 @@ export function generateOutfitCandidates(allGarments: Garment[], context: Outfit
     const pool = suitable.length ? suitable : ofRole
     const rank = new Map(pool.map((garment) => [garment.id, rankForRole(garment, context, options, shown, worn)]))
     const sorted = [...pool].sort((a, b) => Number(includedIds.has(b.id)) - Number(includedIds.has(a.id)) || rank.get(b.id)! - rank.get(a.id)! || a.id.localeCompare(b.id))
-    return sorted.slice(0, Math.max(MAX_PER_ROLE[role], sorted.filter((item) => includedIds.has(item.id)).length))
+    const chosen = sorted.slice(0, Math.max(MAX_PER_ROLE[role], sorted.filter((item) => includedIds.has(item.id)).length))
+    // With an aesthetic asked for, a few more of its garments get a place even when others rank higher.
+    const style = context.desiredStyle
+    const styled = style ? sorted.filter((item) => !chosen.includes(item) && hasStyle(item, style)).slice(0, 3) : []
+    return [...chosen, ...styled]
   }
   const tops = byRole('Top')
   const bottoms = byRole('Bottom')
@@ -726,9 +756,26 @@ export function generateOutfitCandidates(allGarments: Garment[], context: Outfit
   if (!hasPinnedRole('Top') && !hasPinnedRole('Bottom')) {
     for (const onePiece of onePieces) optional([onePiece])
   }
-  const picked = pickVaried(candidates, Math.max(1, Math.min(options.limit ?? MAX_RESULTS, MAX_RESULTS)), shown, options.seed)
+  const picked = pickVaried(planFiltered(candidates, context, includedIds), Math.max(1, Math.min(options.limit ?? MAX_RESULTS, MAX_RESULTS)), shown, options.seed)
   if (pinnedJewels.length) return picked
   return withJewellery(picked, byRole('Joya'), context, options, (key) => Boolean(options.skip?.has(key) || disliked.has(key)))
+}
+
+/**
+ * What a plan asks for, when the wardrobe can give it, and otherwise the closest: nothing Molt proposes two levels or
+ * more from the plan (Formal is stricter still, above), and with an aesthetic, outfits where it shows in at least one
+ * main piece. What the user pinned does not count against an outfit.
+ */
+function planFiltered(candidates: OutfitCandidate[], context: OutfitContext, pinned: Set<string>) {
+  const proposed = (candidate: OutfitCandidate) => candidate.garments.filter((garment) => !pinned.has(garment.id))
+  const fitting = candidates.filter((candidate) => !proposed(candidate).some((garment) => farFromPlan(garment, context)))
+  let list = fitting.length ? fitting : candidates
+  const style = context.desiredStyle
+  if (style) {
+    const styled = list.filter((candidate) => candidate.garments.some((garment) => isMainPiece(garment) && hasStyle(garment, style)))
+    if (styled.length) list = styled
+  }
+  return list
 }
 
 /**

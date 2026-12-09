@@ -537,8 +537,7 @@ button.photo-stage-pill { text-decoration: underline; }
 
 .pill-nav__icon { display: inline-grid; place-items: center; }
 
-.outfit-folds { margin-top: 26px; }
-.outfit-folds label.form-field, .trip-form label.form-field { font-size: var(--text-label); font-weight: 650; }
+.outfit-settings label.form-field, .trip-form label.form-field { font-size: var(--text-label); font-weight: 650; }
 .preference-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
 .score-note { margin: 0; font-size: var(--text-label); font-weight: 400; line-height: 1.6; }
 
@@ -1523,7 +1522,7 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .wizard-step-mark { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--soft-surface); font-size: var(--text-caption); }
 .wizard-steps li[data-state=current] .wizard-step-mark { background: var(--ink); color: var(--white); }
 .wizard-steps li[data-state=done] .wizard-step-mark { background: var(--lavender); color: var(--white); }
-.wizard-title { margin: 0; font-family: var(--serif); font-size: 26px; font-weight: 500; }
+.wizard-title { margin: 0; font-family: var(--serif); font-size: 21px; font-weight: 500; line-height: 1.2; }
 .wizard-start { display: grid; gap: 14px; }
 .wizard-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
 .wizard-option { display: grid; align-content: start; justify-items: start; gap: 6px; min-height: 140px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); text-align: left; cursor: pointer; transition: box-shadow .15s ease, transform .15s ease, border-color .15s ease; animation: batch-rise .3s ease both; }
@@ -1533,10 +1532,16 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .wizard-option-main { border-color: var(--ink); background: var(--ink); color: var(--white); }
 .wizard-option-main span { opacity: .85; }
 .wizard-option[aria-expanded=true] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.wizard-panel { display: grid; justify-items: start; gap: 10px; padding: 16px; border-radius: 16px; background: var(--soft-surface); animation: batch-rise .25s ease both; }
-.wizard-panel h3 { margin: 0; font-size: var(--text-body); font-weight: 650; }
-.wizard-panel > .choice-row { justify-self: stretch; }
-.wizard-garments { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); justify-self: stretch; gap: 10px; max-height: min(60vh, 520px); margin: 0; padding: 2px; overflow-y: auto; list-style: none; }
+/* «Por estilo» and «Desde una prenda»: a screen of their own in the first step, with its way back above the title. */
+.wizard-sub { display: grid; justify-items: start; gap: 12px; animation: batch-rise .25s ease both; }
+.wizard-sub .wizard-title, .wizard-sub .wizard-summary { margin: 0; }
+.wizard-sub h3 { margin: 6px 0 0; font-size: var(--text-body); font-weight: 650; }
+.wizard-sub > .choice-row { justify-self: stretch; }
+.wizard-sub > .button { margin-top: 6px; }
+.wizard-hint { margin: -4px 0 0; font-size: var(--text-label); opacity: .72; }
+.chip-count { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: rgba(45, 40, 56, .1); font-size: var(--text-small); font-weight: 650; }
+.choice-chip.selected .chip-count { background: rgba(255, 255, 255, .22); }
+.wizard-garments { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); justify-self: stretch; gap: 10px; margin: 0; padding: 2px; list-style: none; }
 .wizard-ideas { display: grid; gap: 14px; }
 .wizard-ideas-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; }
 .wizard-ideas-head .trip-back { margin: 0; }
@@ -1550,6 +1555,8 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .wizard-idea-text small { font-size: var(--text-label); opacity: .75; }
 .wizard-more { justify-self: center; }
 @media (max-width: 720px) {
+  .wizard-title { font-size: 17px; }
+  .wizard-sub h3 { font-size: var(--text-label); }
   .wizard-options { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .wizard-option { min-height: 0; padding: 14px; }
   .wizard-option-main { grid-column: 1 / -1; }
@@ -1558,16 +1565,16 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
   .wizard-idea-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .wizard-idea { padding: 5px; border-radius: 14px; }
   .wizard-idea-text strong { font-size: 15px; }
-  .wizard-panel > .choice-row { flex-wrap: nowrap; margin-inline: -16px; padding: 2px 16px 4px; overflow-x: auto; scrollbar-width: none; }
-  .wizard-panel > .choice-row .choice-chip { flex: none; }
+  .wizard-sub > .choice-row { flex-wrap: nowrap; margin-inline: -16px; padding: 2px 16px 4px; overflow-x: auto; scrollbar-width: none; }
+  .wizard-sub > .choice-row .choice-chip { flex: none; }
   .wizard-garments { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wizard-option, .wizard-idea, .wizard-idea-grid li, .wizard-panel { animation: none; transition: none; }
+  .wizard-option, .wizard-idea, .wizard-idea-grid li, .wizard-sub { animation: none; transition: none; }
   .wizard-option:hover, .wizard-idea:hover { transform: none; }
 }
 /* The wizard's columns never grow past the screen: the chip rows inside scroll sideways instead. */
-.wizard, .wizard-start, .wizard-panel, .wizard-ideas { grid-template-columns: minmax(0, 1fr); }
+.wizard, .wizard-start, .wizard-sub, .wizard-ideas { grid-template-columns: minmax(0, 1fr); }
 
 /* Panels. Over the animated background every block of text sits on a solid surface of its own, like the outfit and
    trip cards: the dots and waves showing through made labels, figures and steps hard to read. One look for all. */
@@ -1580,7 +1587,6 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .home-forgotten,
 .weather-bar,
 .batch-steps,
-.outfit-folds,
 .studio-verdict,
 .wizard-steps {
   border: 1px solid var(--line);
@@ -1597,10 +1603,6 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .home-gap, .home-forgotten { padding: 14px 16px; }
 .weather-bar { padding: 8px 12px; }
 .batch-steps { padding: 16px 18px; }
-.outfit-folds { padding: 0 16px; }
-.outfit-folds .form-fold { border-top: 0; }
-.outfit-folds .form-fold + .form-fold { border-top: 1px solid var(--line); }
-.outfit-folds .form-fold:last-of-type { border-bottom: 0; }
 .studio-verdict { padding: 14px 16px; }
 .wizard-steps { padding: 4px; }
 .wizard-steps button { border-radius: 8px; }
@@ -1768,3 +1770,104 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .trip-card-button[aria-pressed=true] .trip-card-check { background: var(--ink); }
 .trip-select-dock .batch-dock-row > div { display: flex; gap: 8px; }
 .trip-select-dock .button:disabled { cursor: not-allowed; }
+
+/* The outfit generator's settings: an icon by the title, with a dot when something is set (the ideas are filtered by
+   it); the dialog has the fields and, under a line, how an outfit is scored. */
+.outfit-settings-open { position: relative; display: inline-flex; align-items: center; align-self: center; gap: 6px; min-height: 38px; padding: 0 14px 0 12px; border: 1.5px solid var(--lavender); border-radius: 999px; background: #efeaf8; color: var(--ink); font-size: var(--text-label); font-weight: 650; box-shadow: 0 2px 8px rgba(138, 121, 178, .22); cursor: pointer; transition: background-color .18s ease, box-shadow .18s ease, transform .18s ease; }
+.outfit-settings-open svg { color: var(--lavender); }
+.outfit-settings-open:hover { background: #e3dbf3; box-shadow: 0 4px 14px rgba(138, 121, 178, .3); transform: translateY(-1px); }
+.outfit-settings-open:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.outfit-settings-open[data-set]::before { content: ''; position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border: 2px solid var(--white); border-radius: 50%; background: var(--ink); }
+@media (max-width: 720px), (pointer: coarse) { .outfit-settings-open { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .outfit-settings-open { transition: none; } .outfit-settings-open:hover { transform: none; } }
+.outfit-settings { width: min(560px, 100%); gap: 10px; }
+.outfit-settings > .picker-note { margin: -6px 0 4px; }
+/* Each setting a card: its icon in a lavender circle, a title, a line on what it does, and its control. */
+.settings-section { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.settings-section-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #efeaf8; color: var(--lavender); }
+.settings-section-body { display: grid; justify-items: start; gap: 8px; min-width: 0; }
+.settings-section-body h3 { margin: 0; font-size: var(--text-body); font-weight: 650; }
+.settings-section-body .settings-hint { margin: -6px 0 0; font-size: var(--text-label); opacity: .72; }
+.settings-section-body > .choice-row { justify-self: stretch; }
+.settings-picked { margin: 0; font-size: var(--text-label); opacity: .8; }
+/* Two options side by side, one on: the forecast's temperature or one by hand. */
+.segmented { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--soft-surface); }
+.segmented button { min-height: 34px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: var(--text-label); font-weight: 650; cursor: pointer; transition: background-color .15s ease, box-shadow .15s ease; }
+.segmented button[aria-pressed='true'] { background: #fff; box-shadow: 0 1px 4px rgba(45, 40, 56, .16); }
+.temperature-stepper { display: flex; align-items: center; gap: 10px; }
+.stepper-button { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--ink); cursor: pointer; }
+.stepper-button:hover:not(:disabled) { border-color: var(--lavender); }
+.stepper-button:disabled { opacity: .4; cursor: default; }
+.temperature-value { display: inline-flex; align-items: baseline; gap: 2px; font-family: var(--serif); font-size: 28px; }
+.temperature-value input { width: 2.6ch; padding: 0; border: 0; border-bottom: 1.5px solid var(--line); background: transparent; color: var(--ink); font: inherit; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.temperature-value input::-webkit-inner-spin-button, .temperature-value input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.temperature-value input:focus { outline: none; border-bottom-color: var(--lavender); }
+.temperature-value > span[aria-hidden] { font-size: 16px; opacity: .7; }
+/* The palette to tap: a ring and a tick on the chosen ones. */
+.swatch-grid { display: grid; grid-template-columns: repeat(auto-fill, 36px); justify-self: stretch; gap: 8px; }
+.swatch-toggle { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: transparent; cursor: pointer; transition: border-color .15s ease, transform .15s ease; }
+.swatch-toggle:hover { transform: scale(1.08); }
+.swatch-toggle[aria-pressed='true'] { border-color: var(--ink); }
+.swatch-toggle:focus-visible { outline: 2px solid var(--lavender); outline-offset: 2px; }
+.swatch-dot { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(45, 40, 56, .18); color: #fff; }
+.swatch-dot svg { filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, .7)); }
+.settings-how { padding: 4px 14px; border-radius: 14px; background: var(--soft-surface); }
+.settings-how > summary { min-height: 40px; display: flex; align-items: center; font-size: var(--text-label); font-weight: 650; cursor: pointer; }
+.weight-bars { display: grid; gap: 10px; margin: 4px 0 10px; padding: 0; list-style: none; }
+.weight-bars li { display: grid; gap: 3px; }
+.weight-label { display: flex; justify-content: space-between; font-size: var(--text-label); }
+.weight-track { display: block; height: 6px; border-radius: 999px; background: rgba(45, 40, 56, .1); overflow: hidden; }
+.weight-track > span { display: block; height: 100%; border-radius: inherit; background: var(--lavender); }
+.weight-bars small { font-size: var(--text-small); opacity: .72; }
+.settings-how .score-note { margin: 0 0 10px; font-size: var(--text-small); opacity: .72; }
+.settings-footer { position: sticky; bottom: -20px; display: flex; justify-content: flex-end; gap: 8px; margin: 4px -20px -20px; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--white); }
+@media (max-width: 720px) {
+  .settings-section { grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding: 12px; }
+  .settings-section-icon { width: 28px; height: 28px; }
+  .swatch-grid { grid-template-columns: repeat(auto-fill, 40px); }
+  .swatch-toggle { width: 40px; height: 40px; }
+  .settings-footer { bottom: -16px; margin: 4px -16px -16px; padding: 12px 16px; }
+  .settings-footer .button { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .swatch-toggle, .segmented button { transition: none; } .swatch-toggle:hover { transform: none; } }
+
+/* «Por estilo»: two numbered steps (the plan as cards, the aesthetic as chips) and, fixed at the bottom, what was
+   chosen with the way on to the ideas. */
+.style-screen { gap: 18px; }
+.style-head { display: grid; gap: 4px; }
+.style-step { display: grid; justify-self: stretch; gap: 10px; }
+.style-step h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--text-body); font-weight: 650; }
+.style-step h3 small { font-size: var(--text-small); font-weight: 400; opacity: .65; }
+.style-step-number { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--white); font-size: var(--text-small); font-weight: 700; }
+.style-step > .choice-row { justify-self: stretch; }
+.style-step > .wizard-hint { margin: -4px 0 0; }
+.plan-groups { display: grid; gap: 8px; }
+.plan-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.plan-grid-weather { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.plan-caption { margin: 4px 0 0; font-size: var(--text-small); font-weight: 650; letter-spacing: .04em; text-transform: uppercase; opacity: .6; }
+.plan-card { position: relative; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease; }
+.plan-card:hover { border-color: var(--lavender); box-shadow: 0 4px 14px rgba(45, 40, 56, .08); }
+.plan-card:focus-visible { outline: 2px solid var(--lavender); outline-offset: 2px; }
+.plan-card[aria-pressed='true'] { border-color: var(--ink); background: #efeaf8; box-shadow: inset 0 0 0 1px var(--ink); }
+.plan-card-icon { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--soft-surface); color: var(--lavender); }
+.plan-card[aria-pressed='true'] .plan-card-icon { background: var(--ink); color: var(--white); }
+.plan-card-text { display: grid; gap: 1px; min-width: 0; }
+.plan-card-text strong { font-size: var(--text-body); font-weight: 650; }
+.plan-card-text > span { font-size: var(--text-small); line-height: 1.35; opacity: .72; }
+.plan-card-warning { font-style: normal; color: #9b3a32; }
+.plan-card-check { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); color: var(--white); }
+.style-go { position: sticky; z-index: 4; bottom: calc(84px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; justify-self: stretch; gap: 12px; margin-top: 4px; padding: 10px 10px 10px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--white); box-shadow: 0 8px 26px rgba(45, 40, 56, .14); }
+.style-go-summary { margin: 0; min-width: 0; font-size: var(--text-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.style-go .button { display: inline-flex; flex: none; align-items: center; gap: 6px; }
+@media (max-width: 900px) { .plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .style-screen { gap: 14px; }
+  .plan-card { min-height: 58px; gap: 8px; padding: 8px 10px; }
+  .plan-card-icon { width: 30px; height: 30px; }
+  .style-step > .choice-row { flex-wrap: nowrap; margin-inline: -16px; padding: 2px 16px 4px; overflow-x: auto; scrollbar-width: none; }
+  .style-step > .choice-row .choice-chip { flex: none; }
+  .style-go { bottom: calc(80px + env(safe-area-inset-bottom)); padding: 6px 6px 6px 12px; border-radius: 12px; }
+  .style-go .button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .plan-card { transition: none; } }
+

@@ -760,3 +760,31 @@ describe('a jacket worn as a top', () => {
     expect(withOvershirt(generateOutfitCandidates([overshirt, tee, jeans, boots], { occasion: 'Diario', temperatureCelsius: 28 }))).toEqual([])
   })
 })
+
+describe('ideas by style', () => {
+  it('puts the aesthetic asked for in every idea when the wardrobe has it', () => {
+    const plainTops = ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8'].map((id) => garment(id, 'Top', { styles: ['Clásico'] }))
+    const minimal = garment('minimal', 'Top', { styles: ['Minimalista'] })
+    const bottoms = [garment('b1', 'Bottom'), garment('b2', 'Bottom')]
+    const ideas = generateOutfitCandidates([...plainTops, minimal, ...bottoms], { occasion: 'Diario', desiredStyle: 'Minimalista', temperatureCelsius: 18 })
+    expect(ideas.length).toBeGreaterThan(0)
+    for (const idea of ideas) expect(idea.garments.map((item) => item.id)).toContain('minimal')
+    expect(ideas[0]!.explanation.join(' ')).toMatch(/minimalista/i)
+  })
+
+  it('gives the closest ideas when nothing has the aesthetic', () => {
+    const ideas = generateOutfitCandidates(basicWardrobe(), { occasion: 'Diario', desiredStyle: 'Minimalista', temperatureCelsius: 18 })
+    expect(ideas.length).toBeGreaterThan(0)
+  })
+
+  it('leaves out what is only for the other end of the plan, when there is something else', () => {
+    const tracksuit = garment('tracksuit', 'Bottom', { dressLevels: ['Deportivo'] })
+    const chinos = garment('chinos', 'Bottom', { dressLevels: ['Diario', 'Arreglado'] })
+    const shirt = garment('shirt', 'Top', { dressLevels: ['Arreglado'] })
+    const dressedUp = generateOutfitCandidates([shirt, tracksuit, chinos], { occasion: 'Arreglado', temperatureCelsius: 18 })
+    expect(dressedUp.length).toBeGreaterThan(0)
+    for (const idea of dressedUp) expect(idea.garments.map((item) => item.id)).not.toContain('tracksuit')
+    // Only the tracksuit to go with it: still an idea, the closest one.
+    expect(generateOutfitCandidates([shirt, tracksuit], { occasion: 'Arreglado', temperatureCelsius: 18 }).length).toBe(1)
+  })
+})
