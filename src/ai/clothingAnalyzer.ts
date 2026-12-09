@@ -1,7 +1,7 @@
 import { TAXONOMY_VERSION, taxonomy } from '../ml/taxonomy'
 import type { GarmentCategory } from '../types/domain'
 import { findBrand, type BrandMatch } from './brands'
-import { garmentColors } from './colors'
+import { colorFamily, garmentColors } from './colors'
 import { findComposition, findSize, type LabelValue } from './labelParser'
 import { garmentRegions, regionMask, type SegmentationMap } from './segmentation'
 import { withAiTimeout } from './aiTimeout'
@@ -103,9 +103,12 @@ const categoryLabels = new Map(taxonomy.categories.map((entry) => [entry.id, ent
  * then: v6 took the jewellery (watch, necklace, bracelet, earrings, ring) out of the accessories.
  */
 const SPLIT_FROM: Record<string, string> = { jewellery: 'accessory' }
-/** The model taxonomies this app reads: its own, and v5, whose only difference is the jewellery, inside accessories. */
+/**
+ * The model taxonomies this app reads: its own, v6, whose only difference is fewer colours (the model's colour head is
+ * not read: colours are measured on the pixels), and v5, which also has the jewellery inside accessories.
+ */
 export function compatibleTaxonomy(version: number) {
-  return version === TAXONOMY_VERSION || (TAXONOMY_VERSION === 6 && version === 5)
+  return version === TAXONOMY_VERSION || (TAXONOMY_VERSION === 7 && (version === 5 || version === 6))
 }
 
 /**
@@ -429,8 +432,18 @@ export async function analyzeGarmentImage(
     .map((head) => [head, attributeSuggestion(head, averaged[head])])
     .filter(([, suggestion]) => suggestion)) as Partial<Record<'pattern' | 'sleeve' | 'fit', AttributeSuggestion>>
 
-  // A colour seen in only one of several photos (another garment, a reflection) does not count.
-  const colors = [...colorShares.entries()]
+  // Shares are added by family, so a garment named «Rojo» in one photo and «Burdeos» in another (the light) is one
+  // colour, named by the shade with most share. A colour seen in only one of several photos (another garment, a
+  // reflection) does not count.
+  const families = new Map<string, { share: number; shade: string; shadeShare: number }>()
+  for (const [color, share] of colorShares) {
+    const family = families.get(colorFamily(color)) ?? { share: 0, shade: color, shadeShare: 0 }
+    family.share += share
+    if (share > family.shadeShare) Object.assign(family, { shade: color, shadeShare: share })
+    families.set(colorFamily(color), family)
+  }
+  const colors = [...families.values()]
+    .map((family): [string, number] => [family.shade, family.share])
     .filter(([, share]) => share >= 0.12)
     .sort((left, right) => right[1] - left[1])
     .slice(0, 3)
