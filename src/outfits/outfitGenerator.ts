@@ -543,8 +543,7 @@ function climateNotes(garments: Garment[], context: OutfitContext, thermal: numb
 function styledReason(garments: Garment[], style?: string) {
   if (!style) return ''
   const count = garments.filter((garment) => isMainPiece(garment) && hasStyle(garment, style)).length
-  const name = style.toLocaleLowerCase('es')
-  return count === 0 ? '' : count === 1 ? `Un toque ${name}` : `Estética ${name} en ${count} prendas`
+  return count === 0 ? '' : count === 1 ? `Una prenda de estética «${style}»` : `Estética «${style}» en ${count} prendas`
 }
 
 /** Scores any set of garments, generated or put together by the user. */

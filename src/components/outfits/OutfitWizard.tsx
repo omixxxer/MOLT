@@ -254,6 +254,7 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
           {aesthetics.length > 0 && (
             <div className="style-step">
               <h3><span className="style-step-number" aria-hidden="true">2</span>La estética <small>opcional</small></h3>
+              <p className="wizard-hint">{aesthetic ? `Cada idea lleva al menos una prenda de estética «${aesthetic}», y cuantas más, mejor.` : 'Sin estética, Molt combina por colores y por el plan.'}</p>
               <div className="choice-row" role="group" aria-label="Estética">
                 <button type="button" className={`choice-chip ${aesthetic ? '' : 'selected'}`} aria-pressed={!aesthetic} onClick={() => setAesthetic('')}>Cualquiera</button>
                 {aesthetics.map(({ name, count }) => (
@@ -262,7 +263,6 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
                   </button>
                 ))}
               </div>
-              <p className="wizard-hint">{aesthetic ? `Cada idea lleva al menos una prenda ${aesthetic.toLocaleLowerCase('es')}, y cuantas más, mejor.` : 'Sin estética, Molt combina por colores y por el plan.'}</p>
             </div>
           )}
           <div className="style-go">
@@ -306,7 +306,7 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
             <button type="button" className="trip-back" onClick={() => { setStep('start'); toTop() }}><HugeiconsIcon icon={ArrowLeft01Icon} size={16} />{backFromIdeas}</button>
           </div>
           {begin.mode === 'style' && begin.aesthetic && allIdeas.length > 0 && !allIdeas.some((look) => look.garments.some((garment) => garment.styles.includes(begin.aesthetic))) && (
-            <p className="outfit-notice" role="status">Ahora no hay prendas {begin.aesthetic.toLocaleLowerCase('es')} disponibles para este plan: estas son las ideas más cercanas.</p>
+            <p className="outfit-notice" role="status">Ahora no hay prendas de estética «{begin.aesthetic}» disponibles para este plan: estas son las ideas más cercanas.</p>
           )}
           {allIdeas.length === 0
             ? <p className="outfit-notice" role="status">{explainNoOutfits(garments, context)}</p>

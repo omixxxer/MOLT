@@ -1840,7 +1840,7 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .style-step h3 small { font-size: var(--text-small); font-weight: 400; opacity: .65; }
 .style-step-number { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--white); font-size: var(--text-small); font-weight: 700; }
 .style-step > .choice-row { justify-self: stretch; }
-.style-step > .wizard-hint { margin: 0; }
+.style-step > .wizard-hint { margin: -4px 0 0; }
 .plan-groups { display: grid; gap: 8px; }
 .plan-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .plan-grid-weather { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1856,7 +1856,7 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .plan-card-text > span { font-size: var(--text-small); line-height: 1.35; opacity: .72; }
 .plan-card-warning { font-style: normal; color: #9b3a32; }
 .plan-card-check { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); color: var(--white); }
-.style-go { position: sticky; z-index: 4; bottom: calc(76px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; justify-self: stretch; gap: 12px; margin-top: 4px; padding: 10px 10px 10px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--white); box-shadow: 0 8px 26px rgba(45, 40, 56, .14); }
+.style-go { position: sticky; z-index: 4; bottom: calc(84px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; justify-self: stretch; gap: 12px; margin-top: 4px; padding: 10px 10px 10px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--white); box-shadow: 0 8px 26px rgba(45, 40, 56, .14); }
 .style-go-summary { margin: 0; min-width: 0; font-size: var(--text-label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .style-go .button { display: inline-flex; flex: none; align-items: center; gap: 6px; }
 @media (max-width: 900px) { .plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -1866,6 +1866,8 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
   .plan-card-icon { width: 30px; height: 30px; }
   .style-step > .choice-row { flex-wrap: nowrap; margin-inline: -16px; padding: 2px 16px 4px; overflow-x: auto; scrollbar-width: none; }
   .style-step > .choice-row .choice-chip { flex: none; }
+  .style-go { bottom: calc(80px + env(safe-area-inset-bottom)); padding: 6px 6px 6px 12px; border-radius: 12px; }
+  .style-go .button { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .plan-card { transition: none; } }
 
