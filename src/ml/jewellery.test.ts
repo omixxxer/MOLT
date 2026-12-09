@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { colorName, colorSwatch } from '../ai/colors'
+import { colorFamily, colorName, colorSwatch } from '../ai/colors'
 import { compatibleTaxonomy, splitCategories } from '../ai/clothingAnalyzer'
 import { suggestUsage } from '../ai/usageRules'
 import { codePrefix } from '../db/garmentCodes'
@@ -43,19 +43,21 @@ describe('jewellery (taxonomy v6)', () => {
   it('has gold and silver to choose, never named from the pixels', () => {
     expect(matchLabel('colors', 'plata')).toBe('plateado')
     expect(matchLabel('colors', 'Dorada')).toBe('dorado')
-    expect(matchLabel('colors', 'mostaza')).toBe('amarillo')
+    expect(matchLabel('colors', 'mostaza')).toBe('mostaza')
     expect(colorSwatch('Dorado')).toContain('gradient')
     expect(colorSwatch('Plateado')).toContain('gradient')
-    // A golden yellow and a grey pixel stay yellow and grey.
-    expect(colorName(212, 175, 55)).toBe('Amarillo')
+    // A golden yellow and a grey pixel stay a yellow (or mustard) and grey.
+    expect(colorFamily(colorName(212, 175, 55))).toBe('Amarillo')
     expect(colorName(150, 150, 150)).toBe('Gris')
   })
 
   it('reads its model, trained on v6 with jewellery, and one of v5, which has none', () => {
-    expect(TAXONOMY_VERSION).toBe(6)
+    // v7 only adds colours, which the app measures on the pixels: the v6 model is still read.
+    expect(TAXONOMY_VERSION).toBe(7)
     expect(modelDescription.taxonomyVersion).toBe(6)
     expect(modelDescription.heads.find((head) => head.name === 'category')?.values).toContain('jewellery')
     expect(modelDescription.heads.find((head) => head.name === 'subcategory')?.values).toEqual(expect.arrayContaining(['collar', 'pulsera', 'pendientes', 'anillo', 'reloj']))
+    expect(compatibleTaxonomy(6)).toBe(true)
     expect(compatibleTaxonomy(5)).toBe(true)
     expect(compatibleTaxonomy(4)).toBe(false)
   })

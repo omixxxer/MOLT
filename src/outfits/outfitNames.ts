@@ -20,14 +20,21 @@ const COLOURS: Record<string, { in: string; own: string[] }> = {
   Blanco: { in: 'en blanco', own: ['Lienzo blanco', 'Todo en blanco', 'Blanco roto'] },
   Gris: { in: 'en gris', own: ['Gris ciudad', 'Escala de grises', 'Gris niebla'] },
   Beige: { in: 'en beige', own: ['Tonos arena', 'Beige suave', 'Lino y arena'] },
+  Camel: { in: 'en camel', own: ['Tonos camel', 'Camel y crema', 'Cuero y camel'] },
   'Marrón': { in: 'en marrón', own: ['Tonos tierra', 'Café con leche', 'Otoño en marrón'] },
   Rojo: { in: 'en rojo', own: ['Toque rojo', 'Rojo intenso', 'Nota roja'] },
+  Burdeos: { in: 'en burdeos', own: ['Tonos vino', 'Burdeos profundo', 'Nota granate'] },
   Naranja: { in: 'en naranja', own: ['Naranja atardecer', 'Toque naranja', 'Mandarina'] },
   Amarillo: { in: 'en amarillo', own: ['Toque de sol', 'Amarillo limón', 'Nota amarilla'] },
-  Verde: { in: 'en verde', own: ['Verde bosque', 'Verde oliva', 'Toque verde'] },
-  Azul: { in: 'en azul', own: ['Azul cielo', 'Azul de domingo', 'Todo azul'] },
+  Mostaza: { in: 'en mostaza', own: ['Toque mostaza', 'Ocre de otoño', 'Nota mostaza'] },
+  Verde: { in: 'en verde', own: ['Verde bosque', 'Verde hoja', 'Toque verde'] },
+  Caqui: { in: 'en caqui', own: ['Verde militar', 'Tonos caqui', 'Caqui de campo'] },
+  Turquesa: { in: 'en turquesa', own: ['Agua turquesa', 'Toque turquesa', 'Mar turquesa'] },
+  'Azul claro': { in: 'en azul claro', own: ['Azul celeste', 'Cielo claro', 'Azul suave'] },
+  Azul: { in: 'en azul', own: ['Azul intenso', 'Azul de domingo', 'Todo azul'] },
   'Azul marino': { in: 'en azul marino', own: ['Azul marino', 'Marinero', 'Azul noche'] },
-  Morado: { in: 'en morado', own: ['Lavanda', 'Morado intenso', 'Toque morado'] },
+  Morado: { in: 'en morado', own: ['Violeta', 'Morado intenso', 'Toque morado'] },
+  Lila: { in: 'en lila', own: ['Tonos lila', 'Lila suave', 'Toque lavanda'] },
   Rosa: { in: 'en rosa', own: ['Rosa suave', 'Toque rosa', 'Rosa empolvado'] },
   Dorado: { in: 'con dorado', own: ['Toque dorado', 'Brillo dorado', 'Oro viejo'] },
   Plateado: { in: 'con plata', own: ['Toque plateado', 'Brillo de plata', 'Plata y luz'] },
@@ -54,7 +61,7 @@ const AESTHETICS: Record<string, string> = {
   'elegante': 'Elegante', 'casual': 'Casual', streetwear: 'Street', y2k: 'Y2K', gótico: 'Gótico', gotico: 'Gótico'
 }
 
-const NEUTRALS = new Set(['Negro', 'Blanco', 'Gris', 'Beige'])
+const NEUTRALS = new Set(['Negro', 'Blanco', 'Gris', 'Beige', 'Camel'])
 
 /** The colour that sets the tone: the most worn one, a colour before a neutral when they tie, all black if all is. */
 export function mainColour(garments: Garment[]) {

@@ -2,6 +2,7 @@
 // preprocessing, calibration and colour code) on a local labelled set prepared by scripts/eval-prepare.mjs.
 // Open bench/classifier.html?set=<name>; see the page for options.
 import { analyzeGarmentImage } from '../src/ai/clothingAnalyzer'
+import { colorFamily } from '../src/ai/colors'
 import { cutOutGarments, cutoutColors } from '../src/ai/cutout'
 import type { SegmentationMap } from '../src/ai/segmentation'
 import { taxonomy } from '../src/ml/taxonomy'
@@ -81,13 +82,21 @@ export function scores(truth: string[], predicted: string[]) {
   }
 }
 
-/** Main colour right, and any reference colour among the proposed ones. */
+/**
+ * Main colour right, and any reference colour among the proposed ones; also by family («Burdeos» for a reference
+ * «Rojo» is right), since references reviewed before taxonomy v7 name only the families.
+ */
 export function colorScores(rows: Array<{ colors?: string[]; proposed?: string[] }>) {
   const usable = rows.filter((row) => row.colors?.length && row.proposed)
+  const share = (count: number) => +(count / Math.max(1, usable.length)).toFixed(3)
   const main = usable.filter((row) => row.proposed![0] === row.colors![0]).length
   const any = usable.filter((row) => row.proposed!.some((color) => row.colors!.includes(color))).length
+  // «Multicolor» first is followed by the main colour.
+  const families = (colors: string[]) => colors.filter((color) => color !== 'Multicolor').map(colorFamily)
+  const mainFamily = usable.filter((row) => families(row.proposed!)[0] !== undefined && families(row.proposed!)[0] === families(row.colors!)[0]).length
+  const anyFamily = usable.filter((row) => families(row.proposed!).some((family) => families(row.colors!).includes(family))).length
   const none = usable.filter((row) => !row.proposed!.length).length
-  return { n: usable.length, mainColor: +(main / Math.max(1, usable.length)).toFixed(3), anyColor: +(any / Math.max(1, usable.length)).toFixed(3), noColor: none }
+  return { n: usable.length, mainColor: share(main), anyColor: share(any), mainFamily: share(mainFamily), anyFamily: share(anyFamily), noColor: none }
 }
 
 export async function run(set: string, options: { limit?: number; colorsOnly?: boolean; cutouts?: boolean } = {}) {

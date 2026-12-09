@@ -1,3 +1,4 @@
+import { colorFamily } from '../ai/colors'
 import { suggestUsage } from '../ai/usageRules'
 import { matchLabel } from '../ml/taxonomy'
 import { dressLevels, type DressLevel, type Garment, type GarmentRole, type Outfit, type OutfitFeedback, type OutfitFeedbackType, type Season, type UserPreferences } from '../types/domain'
@@ -297,11 +298,18 @@ function garmentSeasons(garment: Garment): Season[] {
 
 // Colours
 
-// Gold and silver (jewellery, buckles) go with anything, like the neutrals.
-const NEUTRALS = new Set(['negro', 'blanco', 'gris', 'gris claro', 'beige', 'crema', 'camel', 'marron', 'azul marino', 'dorado', 'plateado'])
-const HUES: Record<string, number> = { rojo: 0, naranja: 30, amarillo: 55, verde: 130, azul: 215, morado: 275, rosa: 335 }
+// Gold and silver (jewellery, buckles) go with anything, like the neutrals; so do camel, khaki and burgundy, the
+// quiet colours of a wardrobe's basics.
+const NEUTRALS = new Set(['negro', 'blanco', 'gris', 'gris claro', 'beige', 'crema', 'camel', 'marron', 'azul marino', 'caqui', 'burdeos', 'dorado', 'plateado'])
+const HUES: Record<string, number> = { rojo: 0, naranja: 30, mostaza: 48, amarillo: 55, verde: 130, turquesa: 180, 'azul claro': 210, azul: 215, morado: 275, lila: 285, rosa: 335 }
 /** Neutrals that sit too close to look intended. */
 const DULL_PAIRS = [['negro', 'azul marino'], ['negro', 'marron'], ['azul marino', 'marron']]
+
+/** A preferred colour also takes in its shades: preferring «Rojo» includes «Burdeos», preferring «Burdeos» only that. */
+function sameColor(color: string, preferred: string) {
+  const wanted = normalize(preferred)
+  return normalize(color) === wanted || (normalize(colorFamily(preferred)) === wanted && normalize(colorFamily(color)) === wanted)
+}
 
 function hueDistance(first: string, second: string) {
   const distance = Math.abs((HUES[first] ?? 0) - (HUES[second] ?? 0))
@@ -466,7 +474,7 @@ function preferenceScore(garments: Garment[], options: OutfitGenerationOptions) 
     let taste = 0
     for (const garment of garments) {
       if (preferences.preferredColors.length && garment.colors.length) {
-        taste += garment.colors.some((color) => preferences.preferredColors.some((preferred) => normalize(color) === normalize(preferred))) ? 5 : -2
+        taste += garment.colors.some((color) => preferences.preferredColors.some((preferred) => sameColor(color, preferred))) ? 5 : -2
       }
       if (preferences.preferredStyles.length && garment.styles.length) {
         taste += garment.styles.some((style) => preferences.preferredStyles.some((preferred) => normalize(style) === normalize(preferred))) ? 5 : -2
