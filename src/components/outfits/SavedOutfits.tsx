@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Tick02Icon, TShirtIcon } from '@hugeicons/core-free-icons'
+import { Delete02Icon, PencilEdit02Icon, Tick02Icon, TShirtIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { database } from '../../db/database'
 import { createOutfitFeedback } from '../../outfits/outfitGenerator'
@@ -111,7 +111,8 @@ export default function SavedOutfits({ garments, data, onChanged, onOpen, onCrea
           return (
             <article className="saved-card" key={outfit.id}>
               {/* React Bits' FlipCard is the card itself: the collage in front; touched (or dragged sideways) it turns to
-                  show its garments, with «Cambiar» and «Eliminar». Under it, the name, when it was worn and what to do today. */}
+                  show its garments, with «Cambiar» and «Eliminar» as two icons side by side under them. Under the card, the
+                  name, when it was worn and what to do today. */}
               <FlipCard
                 className="saved-flip"
                 ariaLabel={`${title}: dar la vuelta para ver sus prendas`}
@@ -144,11 +145,11 @@ export default function SavedOutfits({ garments, data, onChanged, onOpen, onCrea
                       ))}
                     </ul>
                     <div className="saved-back-actions">
-                      <button type="button" className="button button-dark" {...keepPress} onClick={(event) => { event.stopPropagation(); onOpen(outfit) }} aria-label={`Cambiar ${title}`}>
-                        Cambiar
+                      <button type="button" className="icon-button saved-edit" {...keepPress} onClick={(event) => { event.stopPropagation(); onOpen(outfit) }} aria-label={`Cambiar ${title}`} title="Cambiar">
+                        <HugeiconsIcon icon={PencilEdit02Icon} size={17} />
                       </button>
-                      <button type="button" className="saved-remove" {...keepPress} onClick={(event) => { event.stopPropagation(); void remove(outfit) }} aria-label={`Eliminar ${title}`}>
-                        Eliminar
+                      <button type="button" className="icon-button saved-remove" {...keepPress} onClick={(event) => { event.stopPropagation(); void remove(outfit) }} aria-label={`Eliminar ${title}`} title="Eliminar">
+                        <HugeiconsIcon icon={Delete02Icon} size={17} />
                       </button>
                     </div>
                   </div>

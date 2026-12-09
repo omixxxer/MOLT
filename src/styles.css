@@ -1653,7 +1653,7 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .studio-save:disabled { opacity: 1; cursor: default; }
 
 /* FlipCard (React Bits) in «Mis outfits»: as wide as the card and as tall as the collage (3:4); the back lists the
-   garments, scrolling when there are many, with «Abrir» at the bottom. */
+   garments, scrolling when there are many, with «Cambiar» and «Eliminar» as icons at the bottom. */
 .saved-flip.flip-card { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; }
 .saved-flip .saved-art { height: 100%; cursor: inherit; }
 .saved-flip .saved-art .outfit-collage { height: 100%; }
@@ -1690,17 +1690,19 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .saved-tags { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 6; display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none; }
 .saved-tags .saved-origin { position: static; }
 .saved-missing { padding: 2px 8px; border-radius: 10px; background: var(--white); color: var(--error); font-size: var(--text-caption); font-weight: 650; box-shadow: 0 1px 4px rgba(45, 40, 56, .12); }
-.saved-back-actions { display: grid; justify-items: center; gap: 6px; }
-.saved-back-actions .button { width: 100%; min-height: 38px; }
-.saved-remove { padding: 2px 6px; border: 0; background: none; color: var(--error); font-size: var(--text-label); font-weight: 650; text-decoration: underline; }
-.saved-remove:hover { color: var(--ink); }
+.saved-back-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.saved-back-actions .icon-button { position: relative; width: 36px; height: 36px; }
+.saved-edit { border-color: var(--ink); background: var(--ink); color: var(--white); }
+.saved-edit:hover { background: #3d3749; }
+/* Deleting weighs more: red with a near-white icon. */
+.saved-remove { border-color: var(--error); background: var(--error); color: #fdf3f5; }
+.saved-remove:hover { border-color: #6f2f3f; background: #6f2f3f; }
 @media (max-width: 520px) {
   .saved-card { gap: 8px; }
   .saved-foot { gap: 6px; padding: 0; }
   /* On a phone's two columns, only the icon: the name keeps the room. */
   .saved-wear { width: 34px; padding: 0; justify-content: center; }
   .saved-wear span { display: none; }
-  .saved-back-actions .button { min-height: 34px; }
 }
 @media (prefers-reduced-motion: reduce) { .saved-wear { transition: none; } .saved-wear:hover:not(:disabled) { transform: none; } }
 
@@ -1719,14 +1721,15 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
   .wordmark, .demo-banner .button, .trip-back, .category-chips button, .choice-chip, .wizard-steps button, .saved-wear { min-height: 44px; }
   .category-chips button, .choice-chip, .trip-back { border-radius: 22px; }
   .close-button, .icon-button, .saved-wear { min-width: 44px; min-height: 44px; }
-  .saved-back-actions { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px; }
-  .saved-back-actions .button { padding: 0 2px; }
-  .saved-remove { padding: 2px 3px; }
+  /* Small on the card, but each still takes a 44 px touch: the area around it, which the gap keeps apart. */
+  .saved-back-actions { gap: 12px; }
+  .saved-back-actions .icon-button { width: 32px; height: 32px; min-width: 0; min-height: 0; }
+  .saved-back-actions .icon-button svg { width: 15px; height: 15px; }
+  .saved-back-actions .icon-button::after { content: ''; position: absolute; inset: -6px; }
   .studio-save.pulse-heart { min-width: 44px; min-height: 44px; }
   .wizard-steps button { padding: 0 3px; }
   .trip-add, .packing-extra button, .trip-style-switch button { min-height: 44px; }
   .packing-extra button { min-width: 44px; }
-  .saved-back-actions .button, .saved-remove { min-height: 44px; }
   /* The area around the words, which stay where they are. */
   .studio-link::after { inset: -15px -8px; }
 }
