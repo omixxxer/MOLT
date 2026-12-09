@@ -223,8 +223,13 @@ describe('OutfitGenerator', () => {
     expect(screen.getByRole('heading', { name: '¿Cómo quieres empezar?' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Outfit' })).not.toBeInTheDocument()
 
-    // By style: the plan chosen is the studio's.
+    // By style, on a screen of its own: the plan chosen is the studio's.
     await user.click(screen.getByRole('button', { name: /Por estilo/ }))
+    expect(screen.getByRole('heading', { name: '¿Para qué es?' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Sorpréndeme/ })).not.toBeInTheDocument()
+    // A plan the wardrobe cannot make says so on its card; the choice so far is summed up by «Ver ideas».
+    expect(within(screen.getByRole('group', { name: 'Plan' })).getByRole('button', { name: 'Formal' })).toHaveAccessibleDescription('Ninguna prenda marcada como formal')
+    expect(screen.getByText(/cualquier estética/)).toBeInTheDocument()
     await user.click(within(screen.getByRole('group', { name: 'Plan' })).getByRole('button', { name: 'Arreglado' }))
     await user.click(screen.getByRole('button', { name: 'Ver ideas' }))
     expect(screen.getByText(/^Arreglado\./)).toBeInTheDocument()
@@ -243,14 +248,41 @@ describe('OutfitGenerator', () => {
     // Back to the first step, from the steps above.
     await user.click(within(screen.getByRole('list', { name: 'Pasos' })).getByRole('button', { name: /Empezar/ }))
     await user.click(screen.getByRole('button', { name: /Desde una prenda/ }))
+    expect(screen.getByRole('heading', { name: '¿Con qué prenda?' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Empezar con chinos' }))
     for (const idea of await ideas()) expect(idea.getAttribute('aria-label')).toMatch(/chinos/)
     expect(screen.getByText(/^Con chinos/)).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Cambiar cómo empezar' }))
+    // From the ideas back to the garment's screen, and from it to the four ways to begin.
+    await user.click(screen.getByRole('button', { name: 'Cambiar prenda' }))
+    expect(screen.getByRole('heading', { name: '¿Con qué prenda?' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cómo empezar' }))
     await user.click(screen.getByRole('button', { name: /Desde cero/ }))
     expect(screen.getByRole('button', { name: 'Elegir parte de abajo' })).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Outfit' })).queryAllByRole('img')).toHaveLength(0)
+  })
+
+  it('keeps its settings behind an icon, with how an outfit is scored', async () => {
+    const { user } = setup()
+    await user.click((await screen.findAllByRole('button', { name: 'Crear outfit' }))[0]!)
+    expect(screen.queryByText('Cómo elige Molt los outfits')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ajustes' }))
+    const dialog = screen.getByRole('dialog', { name: 'Ajustes' })
+    expect(within(dialog).getByText('Cómo elige Molt los outfits')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'A mano' }))
+    const degrees = within(dialog).getByRole('spinbutton', { name: /Temperatura a mano/ })
+    expect(degrees).toHaveValue(18)
+    await user.clear(degrees)
+    await user.type(degrees, '12')
+    await user.click(within(dialog).getByRole('button', { name: 'Un grado más' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Un grado menos' }))
+    // Colours are tapped, not typed.
+    await user.click(within(within(dialog).getByRole('group', { name: 'Colores preferidos' })).getByRole('button', { name: 'Azul marino' }))
+    expect(within(dialog).getByText('Azul marino')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Ajustes' })).not.toBeInTheDocument()
+    // Something set: the icon says so.
+    expect(screen.getByRole('button', { name: /^Ajustes: 12 °C/ })).toHaveAttribute('data-set', 'true')
   })
 
   it('shows more ideas on asking, none of them repeated', async () => {
@@ -400,7 +432,8 @@ describe('OutfitGenerator', () => {
   it('remembers preferences as they are chosen', async () => {
     const { user } = await studio()
     await boardReady()
-    await user.selectOptions(screen.getByLabelText('Estilo preferido'), 'Formal')
+    await user.click(screen.getByRole('button', { name: 'Ajustes' }))
+    await user.click(within(screen.getByRole('group', { name: 'Estilo preferido' })).getByRole('button', { name: 'Formal' }))
     await waitFor(async () => expect((await database.preferences.get('current'))?.preferredDressLevel).toBe('Formal'))
   })
 })

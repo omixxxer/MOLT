@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { useBackLayer } from '../../app/backNavigation'
-import { ArrowLeft01Icon, PaintBrush01Icon, ShirtIcon, SparklesIcon, SquareIcon, Tick02Icon } from '@hugeicons/core-free-icons'
+import { ArrowLeft01Icon, ArrowRight01Icon, Coffee02Icon, DashboardSquareAddIcon, DrinkIcon, PaintBrush01Icon, RunningShoesIcon, ShirtIcon, SnowIcon, SparklesIcon, Sun03Icon, Tick02Icon, TieIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
   explainNoOutfits,
@@ -25,6 +25,19 @@ import OutfitCollage from './OutfitCollage'
 import OutfitStudio, { type StudioStart } from './OutfitStudio'
 
 export const OCCASIONS: OutfitTemplate[] = ['Diario', 'Arreglado', 'Formal', 'Deportivo', 'Frío y capas', 'Calor y pocas capas']
+
+type Icon = typeof Coffee02Icon
+
+/** Each plan as a card: an icon and what it is for. The occasions first, then the two that follow the weather. */
+const PLANS: Array<{ plan: OutfitTemplate; icon: Icon; detail: string }> = [
+  { plan: 'Diario', icon: Coffee02Icon, detail: 'El día a día, cómodo' },
+  { plan: 'Arreglado', icon: DrinkIcon, detail: 'Cena, oficina, un plan especial' },
+  { plan: 'Formal', icon: TieIcon, detail: 'Boda, entrevista, un evento' },
+  { plan: 'Deportivo', icon: RunningShoesIcon, detail: 'Para moverte' },
+  { plan: 'Frío y capas', icon: SnowIcon, detail: 'Siempre con capa de abrigo' },
+  { plan: 'Calor y pocas capas', icon: Sun03Icon, detail: 'Ligero y sin capa' }
+]
+const WEATHER_PLANS = new Set<OutfitTemplate>(['Frío y capas', 'Calor y pocas capas'])
 
 type Step = 'start' | 'ideas' | 'adjust'
 
@@ -54,14 +67,18 @@ const STEPS: Array<[Step, string]> = [['start', 'Empezar'], ['ideas', 'Ideas'], 
 
 /**
  * Making an outfit in three steps: how to begin (Molt's choice, a plan and an aesthetic, a garment, or nothing), the
- * ideas Molt proposes for it as collages, best first, and the studio to change and save the one chosen.
+ * ideas Molt proposes for it as collages, best first, and the studio to change and save the one chosen. «Por estilo»
+ * and «Desde una prenda» are a screen of their own within the first step, where the plan or the garment is chosen.
  */
 export default function OutfitWizard({ garments, data, manualTemperature, startGarmentId, editing, onChanged, onAvailabilityChange, onShowSaved, onCreateNew }: OutfitWizardProps) {
   const [step, setStep] = useState<Step>(editing ? 'adjust' : startGarmentId ? 'ideas' : 'start')
   const [begin, setBegin] = useState<WizardStart>(startGarmentId ? { mode: 'garment', garmentId: startGarmentId } : { mode: 'surprise' })
-  const [open, setOpen] = useState<'style' | 'garment'>()
-  // Back goes through the steps: from the studio to the ideas, and from these to how to begin.
+  /** The screen of «Por estilo» or «Desde una prenda» within the first step; none, the four ways to begin. */
+  const [sub, setSub] = useState<'style' | 'garment'>()
+  // Back goes through the steps: from the studio to the ideas, from these to the screen they came from (the plan or
+  // the garment, or the four ways to begin), and from that screen to the four ways.
   useBackLayer(step !== 'start' && !editing && !startGarmentId, () => setStep('start'))
+  useBackLayer(step === 'start' && sub !== undefined, () => openSub(undefined))
   useBackLayer(step === 'adjust' && !editing && begin.mode !== 'empty', () => setStep('ideas'))
   const [occasion, setOccasion] = useState<OutfitTemplate>('Diario')
   const [aesthetic, setAesthetic] = useState('')
@@ -70,7 +87,18 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
   const [extra, setExtra] = useState<OutfitCandidate[]>([])
   const shown = useRef(new Set<string>())
   const forecast = useDayForecast()
-  const aesthetics = [...new Set(garments.flatMap((garment) => garment.styles).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'))
+  // The wardrobe's aesthetics, the most worn first, with how many garments carry each.
+  const aesthetics = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const garment of garments) for (const style of new Set(garment.styles.filter(Boolean))) counts.set(style, (counts.get(style) ?? 0) + 1)
+    return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es')).map(([name, count]) => ({ name, count }))
+  }, [garments])
+  // A plan the wardrobe cannot make says so on its card, before the user asks for ideas that will not come.
+  const planWarning = (plan: OutfitTemplate) => {
+    if (plan === 'Formal' && !garments.some((garment) => garment.dressLevels.includes('Formal'))) return 'Ninguna prenda marcada como formal'
+    if (plan === 'Frío y capas' && !garments.some((garment) => garment.role === 'Capa')) return 'Ninguna capa de abrigo'
+    return ''
+  }
   const startGarment = begin.mode === 'garment' ? garments.find((garment) => garment.id === begin.garmentId) : undefined
 
   const planned = begin.mode === 'style' ? begin.occasion : 'Diario'
@@ -107,7 +135,17 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
     })
   }, [allIdeas, context]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  function toTop() {
+    document.getElementById('outfits-title')?.scrollIntoView?.({ block: 'start' })
+  }
+
+  function openSub(next: 'style' | 'garment' | undefined) {
+    setSub(next)
+    toTop()
+  }
+
   function go(next: WizardStart) {
+    if (next.mode === 'surprise' || next.mode === 'empty') setSub(undefined)
     setBegin(next)
     setExtra([])
     shown.current.clear()
@@ -117,7 +155,7 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
     } else {
       setStep('ideas')
     }
-    document.getElementById('outfits-title')?.scrollIntoView?.({ block: 'start' })
+    toTop()
   }
 
   function moreIdeas() {
@@ -130,13 +168,31 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
   function choose(look: OutfitCandidate, name: string) {
     setStudioStart({ garmentIds: look.garments.map((garment) => garment.id), nonce: Date.now(), lockIds: startGarment ? [startGarment.id] : [], name })
     setStep('adjust')
-    document.getElementById('outfits-title')?.scrollIntoView?.({ block: 'start' })
+    toTop()
   }
 
   const reached: Record<Step, boolean> = { start: true, ideas: begin.mode !== 'empty' && !editing, adjust: Boolean(studioStart) }
   const summary = begin.mode === 'style'
     ? [begin.occasion, begin.aesthetic].filter(Boolean).join(' · ')
     : begin.mode === 'garment' ? `Con ${startGarment ? garmentLabel(startGarment) : 'tu prenda'}` : 'Elegidas por Molt para hoy'
+  // From the ideas, back to where they were begun: the plan, the garment, or the four ways (Molt's choice).
+  const backFromIdeas = sub === 'style' ? 'Cambiar plan' : sub === 'garment' ? 'Cambiar prenda' : 'Cambiar cómo empezar'
+
+  const planCard = ({ plan, icon, detail }: (typeof PLANS)[number]) => {
+    const selected = occasion === plan
+    const warning = planWarning(plan)
+    const id = `wizard-plan-${PLANS.findIndex((item) => item.plan === plan)}`
+    return (
+      <button key={plan} type="button" className="plan-card" aria-pressed={selected} aria-labelledby={`${id}-name`} aria-describedby={`${id}-detail`} onClick={() => setOccasion(plan)}>
+        <span className="plan-card-icon" aria-hidden="true"><HugeiconsIcon icon={icon} size={20} /></span>
+        <span className="plan-card-text">
+          <strong id={`${id}-name`}>{plan}</strong>
+          <span id={`${id}-detail`}>{warning ? <em className="plan-card-warning">{warning}</em> : detail}</span>
+        </span>
+        {selected && <span className="plan-card-check" aria-hidden="true"><HugeiconsIcon icon={Tick02Icon} size={13} /></span>}
+      </button>
+    )
+  }
 
   return (
     <div className="wizard">
@@ -144,7 +200,7 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
         <ol className="wizard-steps" aria-label="Pasos">
           {STEPS.map(([id, label], index) => (
             <li key={id} data-state={step === id ? 'current' : STEPS.findIndex(([other]) => other === step) > index ? 'done' : 'pending'}>
-              <button type="button" onClick={() => setStep(id)} disabled={!reached[id] || step === id} aria-current={step === id ? 'step' : undefined}>
+              <button type="button" onClick={() => { if (id === 'start') setSub(undefined); setStep(id) }} disabled={!reached[id] || step === id} aria-current={step === id ? 'step' : undefined}>
                 <span className="wizard-step-mark">{STEPS.findIndex(([other]) => other === step) > index ? <HugeiconsIcon icon={Tick02Icon} size={12} /> : index + 1}</span>{label}
               </button>
             </li>
@@ -152,7 +208,7 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
         </ol>
       )}
 
-      {step === 'start' && (
+      {step === 'start' && !sub && (
         <section className="wizard-start" aria-labelledby="wizard-start-title">
           <h2 id="wizard-start-title" className="wizard-title">¿Cómo quieres empezar?</h2>
           <div className="wizard-options">
@@ -161,66 +217,82 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
               <strong>Sorpréndeme</strong>
               <span>Molt te propone outfits para hoy, con el tiempo y lo que llevas últimamente.</span>
             </button>
-            <button type="button" className="wizard-option" aria-expanded={open === 'style'} onClick={() => setOpen(open === 'style' ? undefined : 'style')}>
+            <button type="button" className="wizard-option" onClick={() => openSub('style')}>
               <HugeiconsIcon icon={PaintBrush01Icon} size={22} />
               <strong>Por estilo</strong>
               <span>Elige el plan y, si quieres, una estética.</span>
             </button>
-            <button type="button" className="wizard-option" aria-expanded={open === 'garment'} onClick={() => setOpen(open === 'garment' ? undefined : 'garment')}>
+            <button type="button" className="wizard-option" onClick={() => openSub('garment')}>
               <HugeiconsIcon icon={ShirtIcon} size={22} />
               <strong>Desde una prenda</strong>
               <span>Elige una prenda y Molt monta los outfits alrededor.</span>
             </button>
             <button type="button" className="wizard-option" onClick={() => go({ mode: 'empty' })}>
-              <HugeiconsIcon icon={SquareIcon} size={22} />
+              <HugeiconsIcon icon={DashboardSquareAddIcon} size={22} />
               <strong>Desde cero</strong>
               <span>Elige tú cada prenda, una a una.</span>
             </button>
           </div>
+        </section>
+      )}
 
-          {open === 'style' && (
-            <section className="wizard-panel" aria-label="Por estilo">
-              <h3>¿Para qué es?</h3>
-              <div className="choice-row" role="group" aria-label="Plan">
-                {OCCASIONS.map((item) => (
-                  <button key={item} type="button" className={`choice-chip ${occasion === item ? 'selected' : ''}`} aria-pressed={occasion === item} onClick={() => setOccasion(item)}>{item}</button>
+      {step === 'start' && sub === 'style' && (
+        <section className="wizard-sub style-screen" aria-labelledby="wizard-style-title">
+          <button type="button" className="trip-back" onClick={() => openSub(undefined)}><HugeiconsIcon icon={ArrowLeft01Icon} size={16} />Cómo empezar</button>
+          <header className="style-head">
+            <h2 id="wizard-style-title" className="wizard-title">¿Para qué es?</h2>
+            <p className="wizard-summary">Elige un plan y, si quieres, una estética. Molt monta las ideas con tu ropa.</p>
+          </header>
+          <div className="style-step">
+            <h3><span className="style-step-number" aria-hidden="true">1</span>El plan</h3>
+            <div className="plan-groups" role="group" aria-label="Plan">
+              <div className="plan-grid">{PLANS.filter((item) => !WEATHER_PLANS.has(item.plan)).map(planCard)}</div>
+              <p className="plan-caption">O según el tiempo</p>
+              <div className="plan-grid plan-grid-weather">{PLANS.filter((item) => WEATHER_PLANS.has(item.plan)).map(planCard)}</div>
+            </div>
+          </div>
+          {aesthetics.length > 0 && (
+            <div className="style-step">
+              <h3><span className="style-step-number" aria-hidden="true">2</span>La estética <small>opcional</small></h3>
+              <div className="choice-row" role="group" aria-label="Estética">
+                <button type="button" className={`choice-chip ${aesthetic ? '' : 'selected'}`} aria-pressed={!aesthetic} onClick={() => setAesthetic('')}>Cualquiera</button>
+                {aesthetics.map(({ name, count }) => (
+                  <button key={name} type="button" className={`choice-chip ${aesthetic === name ? 'selected' : ''}`} aria-pressed={aesthetic === name} aria-label={`${name}, ${count} ${count === 1 ? 'prenda' : 'prendas'}`} onClick={() => setAesthetic(name)}>
+                    {name}<span className="chip-count" aria-hidden="true">{count}</span>
+                  </button>
                 ))}
               </div>
-              {aesthetics.length > 0 && (
-                <>
-                  <h3>Estética</h3>
-                  <div className="choice-row" role="group" aria-label="Estética">
-                    <button type="button" className={`choice-chip ${aesthetic ? '' : 'selected'}`} aria-pressed={!aesthetic} onClick={() => setAesthetic('')}>Cualquiera</button>
-                    {aesthetics.map((item) => (
-                      <button key={item} type="button" className={`choice-chip ${aesthetic === item ? 'selected' : ''}`} aria-pressed={aesthetic === item} onClick={() => setAesthetic(item)}>{item}</button>
-                    ))}
-                  </div>
-                </>
-              )}
-              <button type="button" className="button button-dark" onClick={() => go({ mode: 'style', occasion, aesthetic })}>Ver ideas</button>
-            </section>
+              <p className="wizard-hint">{aesthetic ? `Cada idea lleva al menos una prenda ${aesthetic.toLocaleLowerCase('es')}, y cuantas más, mejor.` : 'Sin estética, Molt combina por colores y por el plan.'}</p>
+            </div>
           )}
+          <div className="style-go">
+            <p className="style-go-summary" aria-live="polite"><strong>{occasion}</strong>{aesthetic ? ` · ${aesthetic}` : ' · cualquier estética'}</p>
+            <button type="button" className="button button-dark" onClick={() => go({ mode: 'style', occasion, aesthetic })}>Ver ideas<HugeiconsIcon icon={ArrowRight01Icon} size={16} /></button>
+          </div>
+        </section>
+      )}
 
-          {open === 'garment' && (
-            <section className="wizard-panel" aria-label="Desde una prenda">
-              <div className="choice-row" role="group" aria-label="Tipo de prenda">
-                <button type="button" className={`choice-chip ${category ? '' : 'selected'}`} aria-pressed={!category} onClick={() => setCategory('')}>Todas</button>
-                {garmentCategories.filter((value) => garments.some((garment) => garment.category === value)).map((value) => (
-                  <button key={value} type="button" className={`choice-chip ${category === value ? 'selected' : ''}`} aria-pressed={category === value} onClick={() => setCategory(value)}>{value}</button>
-                ))}
-              </div>
-              <ul className="wizard-garments">
-                {garments.filter((garment) => (!category || garment.category === category) && garment.availability !== 'laundry' && garment.availability !== 'unavailable').map((garment) => (
-                  <li key={garment.id}>
-                    <button type="button" className="picker-option" onClick={() => go({ mode: 'garment', garmentId: garment.id })} aria-label={`Empezar con ${garmentLabel(garment)}`}>
-                      <span className="garment-tile"><GarmentThumbnail garment={garment} alt="" /></span>
-                      <span className="picker-name">{garmentLabel(garment)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+      {step === 'start' && sub === 'garment' && (
+        <section className="wizard-sub" aria-labelledby="wizard-garment-title">
+          <button type="button" className="trip-back" onClick={() => openSub(undefined)}><HugeiconsIcon icon={ArrowLeft01Icon} size={16} />Cómo empezar</button>
+          <h2 id="wizard-garment-title" className="wizard-title">¿Con qué prenda?</h2>
+          <p className="wizard-summary">Molt monta los outfits alrededor de la que elijas.</p>
+          <div className="choice-row" role="group" aria-label="Tipo de prenda">
+            <button type="button" className={`choice-chip ${category ? '' : 'selected'}`} aria-pressed={!category} onClick={() => setCategory('')}>Todas</button>
+            {garmentCategories.filter((value) => garments.some((garment) => garment.category === value)).map((value) => (
+              <button key={value} type="button" className={`choice-chip ${category === value ? 'selected' : ''}`} aria-pressed={category === value} onClick={() => setCategory(value)}>{value}</button>
+            ))}
+          </div>
+          <ul className="wizard-garments">
+            {garments.filter((garment) => (!category || garment.category === category) && garment.availability !== 'laundry' && garment.availability !== 'unavailable').map((garment) => (
+              <li key={garment.id}>
+                <button type="button" className="picker-option" onClick={() => go({ mode: 'garment', garmentId: garment.id })} aria-label={`Empezar con ${garmentLabel(garment)}`}>
+                  <span className="garment-tile"><GarmentThumbnail garment={garment} alt="" /></span>
+                  <span className="picker-name">{garmentLabel(garment)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -231,8 +303,11 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
               <h2 id="wizard-ideas-title" className="wizard-title">Ideas para ti</h2>
               <p className="wizard-summary">{summary}. Elige una para ajustarla y guardarla.</p>
             </div>
-            <button type="button" className="trip-back" onClick={() => setStep('start')}><HugeiconsIcon icon={ArrowLeft01Icon} size={16} />Cambiar cómo empezar</button>
+            <button type="button" className="trip-back" onClick={() => { setStep('start'); toTop() }}><HugeiconsIcon icon={ArrowLeft01Icon} size={16} />{backFromIdeas}</button>
           </div>
+          {begin.mode === 'style' && begin.aesthetic && allIdeas.length > 0 && !allIdeas.some((look) => look.garments.some((garment) => garment.styles.includes(begin.aesthetic))) && (
+            <p className="outfit-notice" role="status">Ahora no hay prendas {begin.aesthetic.toLocaleLowerCase('es')} disponibles para este plan: estas son las ideas más cercanas.</p>
+          )}
           {allIdeas.length === 0
             ? <p className="outfit-notice" role="status">{explainNoOutfits(garments, context)}</p>
             : (

@@ -2,15 +2,12 @@ import EmptyState from './EmptyState'
 import { useCallback, useEffect, useState } from 'react'
 import { useBackLayer } from '../app/backNavigation'
 import { DemoButton } from './demo/DemoMode'
-import { Add01Icon, ArrowLeft01Icon } from '@hugeicons/core-free-icons'
+import { Add01Icon, ArrowLeft01Icon, SlidersHorizontalIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import { colorSwatch } from '../ai/colors'
 import { database } from '../db/database'
-import { taxonomy } from '../ml/taxonomy'
-import { OUTFIT_SCORE_WEIGHTS } from '../outfits/outfitGenerator'
-import { dressLevels, type DressLevel, type Garment, type Outfit, type UserPreferences } from '../types/domain'
-import { ChipsField, FormFold } from './garmentForm/fields'
-import { emptyOutfitData, emptyPreferences, loadOutfitData, type OutfitData } from './outfits/outfitData'
+import type { Garment, Outfit, UserPreferences } from '../types/domain'
+import { emptyOutfitData, loadOutfitData, type OutfitData } from './outfits/outfitData'
+import OutfitSettingsDialog from './outfits/OutfitSettingsDialog'
 import OutfitWizard from './outfits/OutfitWizard'
 import SavedOutfits from './outfits/SavedOutfits'
 import StarButton from './StarButton'
@@ -26,11 +23,10 @@ interface OutfitGeneratorProps {
 
 type OutfitView = 'studio' | 'saved'
 
-const colorOptions = taxonomy.attributes.colors.values.map((value) => value.label)
-
 /**
  * Outfits: «Mis outfits» first (the ones saved, made by hand or worn), and «Crear outfit», a wizard: how to begin, the
- * ideas Molt proposes, and the studio to adjust and save one. Coming from a garment, the ideas around it.
+ * ideas Molt proposes, and the studio to adjust and save one. Coming from a garment, the ideas around it. Its settings
+ * (temperature by hand, preferred colours and styles) open from an icon by the title.
  */
 export default function OutfitGenerator({ garments, onAvailabilityChange, onAddGarments, startGarmentId }: OutfitGeneratorProps) {
   const [view, setView] = useState<OutfitView>(startGarmentId ? 'studio' : 'saved')
@@ -40,6 +36,7 @@ export default function OutfitGenerator({ garments, onAvailabilityChange, onAddG
   /** Each «Crear outfit» (or «Cambiar», or a garment to start from) is a new run of the wizard. */
   const [session, setSession] = useState<{ key: number; garmentId?: string; editingId?: string }>(() => ({ key: 0, garmentId: startGarmentId?.id }))
   const [manualTemperature, setManualTemperature] = useState('')
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const wardrobeStyles = [...new Set(garments.flatMap((garment) => garment.styles).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'))
 
   const reload = useCallback(async () => {
@@ -97,6 +94,20 @@ export default function OutfitGenerator({ garments, onAvailabilityChange, onAddG
     <section className="feature-screen outfit-generator" aria-labelledby="outfits-title">
       <div className="outfit-heading">
         <h1 id="outfits-title">{view === 'studio' ? (editing ? 'Cambiar outfit' : 'Crear outfit') : 'Mis outfits'}<span>.</span></h1>
+        {garments.length > 0 && view === 'studio' && ready && (
+          <button
+            type="button"
+            className="outfit-settings-open"
+            onClick={() => setSettingsOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={adjustments ? `Ajustes: ${adjustments}` : 'Ajustes'}
+            title="Ajustes"
+            data-set={adjustments ? 'true' : undefined}
+          >
+            <HugeiconsIcon icon={SlidersHorizontalIcon} size={17} />
+            <span aria-hidden="true">Ajustes</span>
+          </button>
+        )}
         {garments.length > 0 && view === 'saved' && (
           <StarButton className="outfit-create" onClick={createOutfit}><HugeiconsIcon icon={Add01Icon} size={15} />Crear outfit</StarButton>
         )}
@@ -130,31 +141,18 @@ export default function OutfitGenerator({ garments, onAvailabilityChange, onAddG
               onShowSaved={() => show('saved')}
               onCreateNew={createOutfit}
             />
-            <div className="outfit-folds">
-              <FormFold title="Ajustes" summary={adjustments || 'Tus colores y estilos, y la temperatura a mano'}>
-                <label className="form-field">Temperatura a mano (°C)
-                  <input type="number" value={manualTemperature} onChange={(event) => setManualTemperature(event.target.value)} placeholder="La de la previsión" />
-                </label>
-                <ChipsField label="Colores preferidos" values={preferences.preferredColors} onChange={(preferredColors) => void savePreferences({ ...preferences, preferredColors })} options={colorOptions} placeholder="p. ej. Azul marino" swatch={colorSwatch} />
-                <ChipsField label="Estéticas preferidas" values={preferences.preferredStyles} onChange={(preferredStyles) => void savePreferences({ ...preferences, preferredStyles })} options={wardrobeStyles} placeholder="p. ej. Minimalista" />
-                <label className="form-field">Estilo preferido
-                  <select value={preferences.preferredDressLevel ?? ''} onChange={(event) => void savePreferences({ ...preferences, preferredDressLevel: (event.target.value || undefined) as DressLevel | undefined })}>
-                    <option value="">Sin preferencia</option>
-                    {dressLevels.map((level) => <option key={level}>{level}</option>)}
-                  </select>
-                </label>
-                <div className="preference-actions">
-                  <button className="button button-outline" type="button" onClick={() => void savePreferences(emptyPreferences)}>Restablecer preferencias</button>
-                </div>
-              </FormFold>
-              <FormFold title="Cómo se elige" summary="Reglas orientativas, en tu dispositivo">
-                <p className="score-note form-field full">
-                  Cada outfit se valora por la ocasión ({Math.round(OUTFIT_SCORE_WEIGHTS.occasion * 100)} %: estilo de cada prenda y si encajan entre sí), cómo se ve ({Math.round(OUTFIT_SCORE_WEIGHTS.visualStyle * 100)} %: armonía de colores, estampados y estética), el abrigo ({Math.round(OUTFIT_SCORE_WEIGHTS.thermal * 100)} %: lo que abriga cada tipo de prenda frente al tiempo o, sin previsión, la temporada), tus gustos ({Math.round(OUTFIT_SCORE_WEIGHTS.preference * 100)} %: lo que guardas, llevas y descartas, sobre todo las prendas que han ido juntas, y con menos peso cuanto más antiguo) y la rotación ({Math.round(OUTFIT_SCORE_WEIGHTS.rotation * 100)} %: descansa lo que llevaste hace poco y recupera lo olvidado). Son reglas iniciales, no una valoración estilística validada; los datos que faltan no descartan una prenda. Todo se calcula en este dispositivo.
-                </p>
-              </FormFold>
-            </div>
           </div>}
         </>
+      )}
+      {settingsOpen && (
+        <OutfitSettingsDialog
+          preferences={preferences}
+          onPreferencesChange={(next) => void savePreferences(next)}
+          manualTemperature={manualTemperature}
+          onManualTemperatureChange={setManualTemperature}
+          wardrobeStyles={wardrobeStyles}
+          onClose={() => setSettingsOpen(false)}
+        />
       )}
     </section>
   )
