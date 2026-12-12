@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBackLayer } from '../../app/backNavigation'
 import { ArrowLeft01Icon, ArrowRight01Icon, Coffee02Icon, DashboardSquareAddIcon, DrinkIcon, PaintBrush01Icon, RunningShoesIcon, ShirtIcon, SnowIcon, SparklesIcon, Sun03Icon, Tick02Icon, TieIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
@@ -23,6 +23,8 @@ import { garmentLabel } from '../OutfitBoard'
 import type { OutfitData } from './outfitData'
 import OutfitCollage from './OutfitCollage'
 import OutfitStudio, { type StudioStart } from './OutfitStudio'
+import LookCarousel from './LookCarousel'
+import { useMediaQuery } from '../useMediaQuery'
 
 export const OCCASIONS: OutfitTemplate[] = ['Diario', 'Arreglado', 'Formal', 'Deportivo', 'Frío y capas', 'Calor y pocas capas']
 
@@ -86,6 +88,13 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
   const [studioStart, setStudioStart] = useState<StudioStart | undefined>(editing && { garmentIds: editing.garmentIds, nonce: 1, lock: true })
   const [extra, setExtra] = useState<OutfitCandidate[]>([])
   const shown = useRef(new Set<string>())
+  // On a phone the ideas are a deck to swipe, one at a time and big, instead of a grid to scroll.
+  const phone = useMediaQuery('(max-width: 720px)')
+  const [ideaIndex, setIdeaIndex] = useState(0)
+  // The deck is the screen: on a phone the ideas open with their title at the top, the card and its dots in view.
+  useEffect(() => {
+    if (phone && step === 'ideas') document.getElementById('wizard-ideas-title')?.scrollIntoView?.({ block: 'start' })
+  }, [phone, step])
   const forecast = useDayForecast()
   // The wardrobe's aesthetics, the most worn first, with how many garments carry each.
   const aesthetics = useMemo(() => {
@@ -148,6 +157,7 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
     if (next.mode === 'surprise' || next.mode === 'empty') setSub(undefined)
     setBegin(next)
     setExtra([])
+    setIdeaIndex(0)
     shown.current.clear()
     if (next.mode === 'empty') {
       setStudioStart({ garmentIds: [], nonce: Date.now(), empty: true })
@@ -163,6 +173,8 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
     for (const key of savedKeys) shown.current.add(key)
     const found = generateOutfitCandidates(garments, context, { ...options, skip: shown.current })
     setExtra((list) => [...list, ...found])
+    // On the deck, straight to the first of the new ones.
+    if (found.length) setIdeaIndex(allIdeas.length)
   }
 
   function choose(look: OutfitCandidate, name: string) {
@@ -175,6 +187,20 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
   const summary = begin.mode === 'style'
     ? [begin.occasion, begin.aesthetic].filter(Boolean).join(' · ')
     : begin.mode === 'garment' ? `Con ${startGarment ? garmentLabel(startGarment) : 'tu prenda'}` : 'Elegidas por Molt para hoy'
+  const shownIdea = Math.min(ideaIndex, Math.max(allIdeas.length - 1, 0))
+  function ideaCard(index: number) {
+    const look = allIdeas[index]!
+    const name = names[index]!
+    return (
+      <button type="button" className="wizard-idea" onClick={() => choose(look, name)} aria-label={`${name}: ${look.garments.map(garmentLabel).join(', ')}`}>
+        <OutfitCollage garments={look.garments} />
+        <span className="wizard-idea-text">
+          <strong>{name}</strong>
+          <small>{fitLabel(look.score)}{index === 0 && ' · la que mejor encaja'}</small>
+        </span>
+      </button>
+    )
+  }
   // From the ideas, back to where they were begun: the plan, the garment, or the four ways (Molt's choice).
   const backFromIdeas = sub === 'style' ? 'Cambiar plan' : sub === 'garment' ? 'Cambiar prenda' : 'Cambiar cómo empezar'
 
@@ -310,24 +336,22 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
           )}
           {allIdeas.length === 0
             ? <p className="outfit-notice" role="status">{explainNoOutfits(garments, context)}</p>
-            : (
-                <ul className="wizard-idea-grid">
-                  {allIdeas.map((look, index) => {
-                    const name = names[index]!
-                    return (
-                      <li key={outfitKey(look.garments)} style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}>
-                        <button type="button" className="wizard-idea" onClick={() => choose(look, name)} aria-label={`${name}: ${look.garments.map(garmentLabel).join(', ')}`}>
-                          <OutfitCollage garments={look.garments} />
-                          <span className="wizard-idea-text">
-                            <strong>{name}</strong>
-                            <small>{fitLabel(look.score)}{index === 0 && ' · la que mejor encaja'}</small>
-                          </span>
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
+            : phone
+              ? (
+                  <div className="wizard-deck">
+                    <LookCarousel count={allIdeas.length} index={shownIdea} changed={false} onGo={setIdeaIndex}>
+                      {ideaCard(shownIdea)}
+                    </LookCarousel>
+                    {allIdeas.length > 1 && <p className="studio-hint">Desliza para ver otras ideas. Toca la que te guste para ajustarla.</p>}
+                  </div>
+                )
+              : (
+                  <ul className="wizard-idea-grid">
+                    {allIdeas.map((look, index) => (
+                      <li key={outfitKey(look.garments)} style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}>{ideaCard(index)}</li>
+                    ))}
+                  </ul>
+                )}
           {allIdeas.length > 0 && <button type="button" className="button button-outline wizard-more" onClick={moreIdeas}>Ver más ideas</button>}
         </section>
       )}
