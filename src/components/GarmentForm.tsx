@@ -9,6 +9,7 @@ import {
 } from '../ai/clothingAnalyzer'
 import { isLabelPhoto, SAME_GARMENT_SECONDS } from '../ai/batchGrouping'
 import { captureTime } from '../ai/photoTime'
+import { isModelUnreachable, MODEL_UNREACHABLE_MESSAGE } from '../ai/modelErrors'
 import { colorSwatch } from '../ai/colors'
 import { cutOutGarments, cutoutColors } from '../ai/cutout'
 import { appCutoutOptions } from '../ai/cutoutOptions'
@@ -351,7 +352,9 @@ export default function GarmentForm({ garment, stored, startAt, onSave, onCancel
     } catch (error) {
       console.error('No se pudo analizar la imagen de la prenda:', error)
       if (requestId === analysisRequestId.current) {
-        setAnalysisError('No se pudo cargar o ejecutar el modelo. Comprueba la conexión si es la primera vez y el espacio y la memoria del dispositivo. La foto no se ha enviado a ningún sitio y no se ha generado ninguna predicción.')
+        setAnalysisError(isModelUnreachable(error)
+          ? `${MODEL_UNREACHABLE_MESSAGE} La foto no se ha enviado a ningún sitio; mientras, puedes rellenar los campos a mano.`
+          : 'No se pudo cargar o ejecutar el modelo. Comprueba la conexión si es la primera vez y el espacio y la memoria del dispositivo. La foto no se ha enviado a ningún sitio y no se ha generado ninguna predicción.')
       }
     } finally {
       if (requestId === analysisRequestId.current) setAnalyzing(false)
@@ -458,7 +461,11 @@ export default function GarmentForm({ garment, stored, startAt, onSave, onCancel
       }
     } catch (error) {
       console.error('No se pudo leer la etiqueta:', error)
-      if (requestId === labelRequestId.current) setLabelError('No se pudo leer la etiqueta en este dispositivo. Puedes rellenar los campos a mano.')
+      if (requestId === labelRequestId.current) {
+        setLabelError(isModelUnreachable(error)
+          ? `${MODEL_UNREACHABLE_MESSAGE} Mientras, puedes rellenar los campos a mano.`
+          : 'No se pudo leer la etiqueta en este dispositivo. Puedes rellenar los campos a mano.')
+      }
     } finally {
       if (requestId === labelRequestId.current) setReadingLabel(false)
     }
