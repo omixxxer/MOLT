@@ -1876,7 +1876,7 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
    a bar over the bottom navigation, like the other bars that act on what is on screen. */
 .wardrobe-search-row { display: flex; gap: 8px; }
 .wardrobe-search-row .search-field { flex: 1; min-width: 0; }
-.wardrobe-select { flex: none; min-height: 44px; padding: 0 16px; border: 1px solid var(--mist); border-radius: 22px; background: var(--white); color: var(--ink); font-size: var(--text-label); font-weight: 600; transition: background-color .18s ease, color .18s ease; }
+.wardrobe-select { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--mist); border-radius: 50%; background: var(--white); color: var(--ink); transition: background-color .18s ease, color .18s ease; }
 .wardrobe-select:hover { background: var(--mist); }
 .wardrobe-select[aria-pressed=true] { border-color: var(--ink); color: var(--white); background: var(--ink); }
 .garment-card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

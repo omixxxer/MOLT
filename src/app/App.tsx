@@ -1,6 +1,6 @@
 import EmptyState from '../components/EmptyState'
 import { pageIcons } from '../components/pageIcons'
-import { Search01Icon } from '@hugeicons/core-free-icons'
+import { CheckmarkSquare02Icon, Search01Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react'
 import { pageFromHash, usePageHistory } from './backNavigation'
@@ -409,8 +409,8 @@ function App() {
                       <span className="visually-hidden">Buscar prendas</span>
                       <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setDisplayCount(40) }} placeholder="Buscar en tu armario" />
                     </label>
-                    <button type="button" className="wardrobe-select" aria-pressed={Boolean(chosen)} onClick={() => setChosen(chosen ? undefined : new Set())}>
-                      Seleccionar
+                    <button type="button" className="wardrobe-select" aria-pressed={Boolean(chosen)} aria-label="Seleccionar" title={chosen ? 'Terminar de elegir' : 'Seleccionar varias'} onClick={() => setChosen(chosen ? undefined : new Set())}>
+                      <HugeiconsIcon icon={CheckmarkSquare02Icon} size={20} />
                     </button>
                   </div>
                   <div className="category-chips" role="group" aria-label="Filtrar por categoría">
