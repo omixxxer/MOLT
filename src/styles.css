@@ -1871,3 +1871,38 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 }
 @media (prefers-reduced-motion: reduce) { .plan-card { transition: none; } }
 
+
+/* Choosing several garments in the wardrobe: «Seleccionar» beside the search, a tick on each card, and the actions in
+   a bar over the bottom navigation, like the other bars that act on what is on screen. */
+.wardrobe-search-row { display: flex; gap: 8px; }
+.wardrobe-search-row .search-field { flex: 1; min-width: 0; }
+.wardrobe-select { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--mist); border-radius: 50%; background: var(--white); color: var(--ink); transition: background-color .18s ease, color .18s ease; }
+.wardrobe-select:hover { background: var(--mist); }
+.wardrobe-select[aria-pressed=true] { border-color: var(--ink); color: var(--white); background: var(--ink); }
+.garment-card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.garment-card-tag { position: absolute; bottom: 8px; left: 8px; padding: 2px 8px; border-radius: 10px; background: rgba(248, 246, 251, .92); font-size: var(--text-caption); font-weight: 600; }
+.garment-card-check { position: absolute; top: 8px; left: 8px; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--ink); border-radius: 50%; background: rgba(255, 255, 255, .9); color: var(--white); transition: background-color .15s ease; }
+.garment-card[data-selected] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink), var(--panel-shadow); }
+.garment-card[data-selected] .garment-card-check { background: var(--ink); }
+.garment-card[data-selected] .garment-card-image img { transform: scale(.94); }
+.garment-grid[data-choosing] .garment-card:hover .garment-card-image img { transform: none; }
+.garment-grid[data-choosing] .garment-card[data-selected]:hover .garment-card-image img { transform: scale(.94); }
+.garment-grid[data-choosing] .garment-card-code { display: none; }
+
+.selection-bar { position: sticky; z-index: 16; bottom: calc(70px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 10px 10px 10px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); box-shadow: 0 8px 26px rgba(45, 40, 56, .16); }
+.selection-bar-count { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; margin-right: auto; }
+.selection-bar-count p { margin: 0; font-size: var(--text-body); }
+.selection-bar-actions { display: flex; gap: 8px; }
+.selection-bar-actions .button { padding: 0 14px; }
+.selection-bar-actions .button:disabled { cursor: not-allowed; }
+.selection-bar-close { flex: none; }
+html:has(.selection-bar) { scroll-padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+@media (max-width: 720px) {
+  .selection-bar { bottom: calc(82px + env(safe-area-inset-bottom)); flex-wrap: wrap; gap: 8px; padding: 8px 8px 8px 12px; }
+  .selection-bar-count { flex-direction: row; align-items: baseline; gap: 12px; }
+  .selection-bar-actions { order: 3; flex: 1 0 100%; }
+  .selection-bar-actions .button { flex: 1; flex-direction: column; gap: 2px; min-height: 52px; padding: 4px 6px; font-size: var(--text-small); }
+  .selection-bar-close { width: 36px; height: 36px; }
+  html:has(.selection-bar) { scroll-padding-bottom: calc(230px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { .garment-card-check { transition: none; } }
