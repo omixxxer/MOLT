@@ -259,6 +259,32 @@ describe('wardrobe flow', () => {
     expect(window.confirm).not.toHaveBeenCalled()
   })
 
+  it('offers the wardrobe brands first while editing and saves a known brand as it is spelled there', async () => {
+    await database.garments.bulkAdd([
+      { ...plainGarment('a', 'Camisa'), brand: 'Mi Taller' },
+      { ...plainGarment('b', 'Polo'), brand: 'Mi Taller' },
+      plainGarment('c', 'Jersey')
+    ])
+    await database.garmentPhotos.add({ garmentId: 'c', image: new Blob(['image']) })
+    const user = userEvent.setup()
+    await renderInWardrobe()
+
+    await user.click(await screen.findByRole('button', { name: 'Jersey' }))
+    await user.click(await screen.findByRole('button', { name: 'Editar' }))
+    const brandInput = await screen.findByLabelText('Marca')
+    const options = [...document.getElementById(brandInput.getAttribute('list')!)!.querySelectorAll('option')].map((option) => option.value)
+    expect(options[0]).toBe('Mi Taller')
+    expect(options).toContain('Zara')
+
+    await user.type(brandInput, 'mi taller')
+    await user.tab()
+    expect(brandInput).toHaveValue('Mi Taller')
+    await user.clear(brandInput)
+    await user.type(brandInput, 'zara')
+    await user.click(screen.getByRole('button', { name: /guardar cambios/i }))
+    await waitFor(async () => expect((await database.garments.get('c'))?.brand).toBe('Zara'))
+  })
+
   it('combines multiple photos, applies a model alternative and persists the photo set', async () => {
     vi.mocked(analyzeGarmentImage).mockResolvedValue({
       category: 'Parte superior',
