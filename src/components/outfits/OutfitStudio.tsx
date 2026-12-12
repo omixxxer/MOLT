@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type TouchEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Add01Icon, Alert02Icon, FavouriteIcon, ShuffleIcon, SparklesIcon, SquareLock02Icon, SquareUnlock02Icon, ThumbsDownIcon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
@@ -28,6 +28,7 @@ import type { Garment, GarmentRole, Outfit } from '../../types/domain'
 import { localDay } from '../../stats/wardrobeStats'
 import { weatherContext } from '../../weather/openMeteo'
 import { useDayForecast } from '../../weather/useDayForecast'
+import LookCarousel from './LookCarousel'
 import { GarmentThumbnail } from '../GarmentPhoto'
 import { garmentLabel } from '../OutfitBoard'
 import GarmentPicker from './GarmentPicker'
@@ -117,7 +118,8 @@ export default function OutfitStudio({ garments, data, start, initialOccasion, d
   const [picking, setPicking] = useState<Picking>()
   const [tried, setTried] = useState<Record<string, string[]>>({})
   const shownKeys = useRef(new Set<string>())
-  const touchStart = useRef<{ x: number; y: number } | null>(null)
+  // On a phone the pieces are folded under the outfit, so the outfit fills the screen.
+  const [piecesOpen, setPiecesOpen] = useState(false)
   const appliedStart = useRef<number | undefined>(undefined)
 
   const context = useMemo<OutfitContext>(() => {
@@ -150,6 +152,12 @@ export default function OutfitStudio({ garments, data, start, initialOccasion, d
 
   // The notice after saving or wearing is about that outfit: another one on the board clears it.
   useEffect(() => setKept(''), [boardKey])
+
+  // Which idea is on the board; once a garment is changed by hand, the one it came from.
+  const lookIndex = looks.findIndex((look) => outfitKey(look.garments) === boardKey)
+  const [lastLook, setLastLook] = useState(0)
+  useEffect(() => { if (lookIndex >= 0) setLastLook(lookIndex) }, [lookIndex])
+  const shownLook = lookIndex >= 0 ? lookIndex : Math.min(lastLook, Math.max(looks.length - 1, 0))
 
   const propose = useCallback((more: boolean, keep: string[] = locked) => {
     setError('')
@@ -372,18 +380,6 @@ export default function OutfitStudio({ garments, data, start, initialOccasion, d
     setNotice('')
   }
 
-  function finishSwipe(event: TouchEvent<HTMLElement>) {
-    const begin = touchStart.current
-    touchStart.current = null
-    const touch = event.changedTouches[0]
-    if (!begin || !touch) return
-    const deltaX = touch.clientX - begin.x
-    if (Math.abs(deltaX) < 80 || Math.abs(deltaX) < Math.abs(touch.clientY - begin.y)) return
-    const position = looks.findIndex((look) => outfitKey(look.garments) === boardKey)
-    const next = looks[position + (deltaX < 0 ? 1 : -1)]
-    if (next) showLook(next)
-  }
-
   const layers = topLayers(board)
   type Slot = { role: GarmentRole; garment?: Garment; under?: boolean }
   const slots: Slot[] = [
@@ -426,18 +422,26 @@ export default function OutfitStudio({ garments, data, start, initialOccasion, d
       {error && <p className="form-error" role="alert">{error}</p>}
 
       <div className="studio-layout">
-        <section className="studio-board" aria-label="Outfit" data-collage={hasBase ? '' : undefined} onTouchStart={(event) => { touchStart.current = { x: event.touches[0]?.clientX ?? 0, y: event.touches[0]?.clientY ?? 0 } }} onTouchEnd={finishSwipe}>
+        <section className="studio-board" aria-label="Outfit" data-collage={hasBase ? '' : undefined}>
           {hasBase ? (
             <>
               {/* The outfit as it will look: a collage; touching a garment changes it. */}
-              <OutfitCollage
-                garments={board}
-                onSelect={choose}
-                label={(garment) => `Elegir ${placeLabel(garment.role, garment.id === layers.under?.id).toLocaleLowerCase('es')}: ahora, ${garmentLabel(garment)}`}
-                className="studio-collage"
-              />
-              <p className="studio-hint">Toca una prenda para elegir otra. Fija las que quieras mantener y pide otra combinación.</p>
-              <ul className="studio-pieces" aria-label="Prendas del outfit">
+              <LookCarousel count={looks.length} index={shownLook} changed={looks.length > 0 && lookIndex < 0} onGo={(index) => { const look = looks[index]; if (look) showLook(look) }}>
+                <OutfitCollage
+                  garments={board}
+                  onSelect={choose}
+                  label={(garment) => `Elegir ${placeLabel(garment.role, garment.id === layers.under?.id).toLocaleLowerCase('es')}: ahora, ${garmentLabel(garment)}`}
+                  className="studio-collage"
+                />
+              </LookCarousel>
+              <p className="studio-hint">
+                {looks.length > 1 && <span className="studio-hint-swipe">Desliza para ver otras ideas. </span>}
+                Toca una prenda para elegir otra. Fija las que quieras mantener y pide otra combinación.
+              </p>
+              <button type="button" className="studio-pieces-toggle" aria-expanded={piecesOpen} aria-controls="studio-pieces" onClick={() => setPiecesOpen(!piecesOpen)}>
+                {piecesOpen ? 'Ocultar las prendas' : `Ver las prendas (${board.length})`}
+              </button>
+              <ul className="studio-pieces" id="studio-pieces" aria-label="Prendas del outfit" data-open={piecesOpen ? '' : undefined}>
                 {slots.flatMap(({ role, garment, under }) => garment ? [{ role, garment, under }] : []).map(({ role, garment, under }) => {
                   const isLocked = locked.includes(garment.id)
                   return (

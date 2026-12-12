@@ -210,6 +210,31 @@ describe('OutfitGenerator', () => {
     expect(screen.getByRole('button', { name: 'Soltar polo' })).toBeInTheDocument()
   })
 
+  it('on a phone shows the ideas one at a time, to go through with the arrows or a swipe', async () => {
+    const original = window.matchMedia
+    const phone = vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({ ...original(query), matches: query === '(max-width: 720px)' }))
+    try {
+      const { user } = setup()
+      await user.click((await screen.findAllByRole('button', { name: 'Crear outfit' }))[0]!)
+      await user.click(screen.getByRole('button', { name: /Sorpréndeme/ }))
+      const first = await ideas()
+      expect(first).toHaveLength(1)
+      const firstName = first[0]!.getAttribute('aria-label')
+      const pager = screen.getByRole('group', { name: 'Ideas de outfit' })
+      expect(within(pager).getByText(/^Idea 1 de \d+$/)).toBeInTheDocument()
+      await user.click(within(pager).getByRole('button', { name: 'Idea siguiente' }))
+      await waitFor(() => expect(within(pager).getByText(/^Idea 2 de \d+$/)).toBeInTheDocument())
+      const second = await ideas()
+      expect(second[0]!.getAttribute('aria-label')).not.toBe(firstName)
+      // Touching the card takes it to the studio.
+      await user.click(second[0]!)
+      await boardReady()
+      expect(screen.getByRole('button', { name: /^Ver las prendas \(\d+\)$/ })).toHaveAttribute('aria-expanded', 'false')
+    } finally {
+      phone.mockRestore()
+    }
+  })
+
   it('tells what is missing when no outfit can be made', async () => {
     const { user } = setup([makeGarment('camisa', 'Top')])
     await user.click((await screen.findAllByRole('button', { name: 'Crear outfit' }))[0]!)

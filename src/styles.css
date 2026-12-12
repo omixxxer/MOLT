@@ -1906,3 +1906,34 @@ html:has(.selection-bar) { scroll-padding-bottom: calc(150px + env(safe-area-ins
   html:has(.selection-bar) { scroll-padding-bottom: calc(230px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) { .garment-card-check { transition: none; } }
+
+/* The outfit as a card to swipe between ideas (LookCarousel), with arrows and dots under it. On a phone it fills the
+   screen: the other ideas are the dots, and the pieces fold under a button. */
+.look-carousel { display: grid; justify-items: center; gap: 10px; }
+.look-card { width: min(100%, 460px); touch-action: pan-y; will-change: transform; }
+.look-card .studio-collage { width: 100%; }
+.look-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; }
+.look-pager .icon-button { width: 36px; height: 36px; }
+.look-pager .icon-button:disabled { opacity: .35; cursor: default; }
+.look-dots { display: flex; align-items: center; gap: 7px; }
+.look-dot { position: relative; width: 8px; height: 8px; padding: 0; border: 0; border-radius: 4px; background: var(--mist); transition: width .2s ease, background-color .2s ease; }
+.look-dot::after { content: ''; position: absolute; inset: -10px -4px; }
+.look-dot[aria-current] { width: 20px; background: var(--ink); }
+.look-dot[data-last] { background: var(--lavender); }
+.look-count { flex-basis: 100%; font-size: var(--text-caption); text-align: center; opacity: .7; }
+.studio-pieces-toggle, .studio-hint-swipe { display: none; }
+@media (max-width: 720px), (pointer: coarse) {
+  .studio-hint-swipe { display: inline; }
+}
+@media (max-width: 720px) {
+  .studio-ideas { display: none; }
+  .look-card { width: 100%; }
+  .studio-pieces-toggle { display: block; justify-self: center; min-height: 40px; padding: 0 16px; border: 1px solid var(--mist); border-radius: 20px; background: var(--white); color: var(--ink); font-size: var(--text-label); font-weight: 600; }
+  .studio-pieces:not([data-open]) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .look-dot { transition: none; } }
+/* The ideas on a phone: one card at a time, as big as the screen allows, to swipe through. */
+.wizard-deck { display: grid; gap: 10px; }
+.wizard-deck .look-card { width: min(100%, max(240px, calc((100dvh - 380px) * .7))); }
+.wizard-deck .wizard-idea { padding: 8px; border-radius: 18px; box-shadow: 0 10px 30px rgba(45, 40, 56, .1); }
+.wizard-deck .wizard-idea-text strong { font-size: 19px; }
