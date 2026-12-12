@@ -747,6 +747,19 @@ describe('wardrobe flow', () => {
     expect(screen.getByText('Foto principal')).toBeInTheDocument()
   })
 
+  it('says Molt cannot reach its server when the model was never downloaded, so the fields are filled by hand', async () => {
+    const { ModelUnreachableError } = await import('../ai/modelErrors')
+    vi.mocked(analyzeGarmentImage).mockRejectedValueOnce(new ModelUnreachableError())
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const user = userEvent.setup()
+    await renderInWardrobe()
+    await user.click(await screen.findByRole('button', { name: addGarment }))
+    await user.upload(await screen.findByLabelText('Seleccionar fotografía de la prenda'), new File(['a'], 'a.jpg', { type: 'image/jpeg' }))
+
+    expect(await screen.findByText(/No se llega al servidor de Molt.*partidos de fútbol.*puedes rellenar los campos a mano/)).toBeInTheDocument()
+    expect(screen.queryByText(/No se pudo cargar o ejecutar el modelo/)).not.toBeInTheDocument()
+  })
+
   it('offers the three ways of adding garments as tabs', async () => {
     const user = userEvent.setup()
     await renderInWardrobe()

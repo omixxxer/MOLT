@@ -1,9 +1,14 @@
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import wasmModuleUrl from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url'
+import { ModelUnreachableError } from './modelErrors'
 
 // Shared by the garment classifier and the text reader: one WebAssembly runtime, one model cache.
 const MODEL_CACHE = 'molt-model'
 const DOWNLOAD_STALL_TIMEOUT = 30_000
+/** With a stored copy of a model's description, the network gets this long before the copy is used. */
+const DESCRIPTION_WAIT_WITH_COPY = 3_000
+/** Without one, a description of a few KB that has not arrived by then is not going to. */
+const DESCRIPTION_WAIT = 20_000
 
 export type Ort = typeof import('onnxruntime-web/wasm')
 
@@ -68,9 +73,16 @@ async function download(url: string): Promise<ArrayBuffer> {
     clearTimeout(timer)
     timer = setTimeout(() => controller.abort(), DOWNLOAD_STALL_TIMEOUT)
   }
+  let response: Response
   try {
     keepAlive()
-    const response = await fetch(url, { signal: controller.signal })
+    response = await fetch(url, { signal: controller.signal })
+  } catch {
+    // Not a byte arrived: the server is out of reach (no connection, or blocked).
+    clearTimeout(timer)
+    throw new ModelUnreachableError()
+  }
+  try {
     if (!response.ok) throw new Error(`No se pudo descargar el modelo (${response.status}).`)
     if (!response.body) return await response.arrayBuffer()
     const chunks: Uint8Array[] = []
@@ -94,17 +106,28 @@ async function download(url: string): Promise<ArrayBuffer> {
   }
 }
 
-/** Small descriptions are fetched fresh when possible, so a new export is noticed; the cache covers offline use. */
+/**
+ * Small descriptions are fetched fresh when possible, so a new export is noticed; the cache covers offline use. With a
+ * stored copy the network is not waited for long: a blocked server may leave the request hanging instead of failing,
+ * and the analysis would wait with it.
+ */
 export async function fetchDescription<T>(url: string): Promise<T> {
   const cache = await openCache()
+  const stored = await cache?.match(url)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), stored ? DESCRIPTION_WAIT_WITH_COPY : DESCRIPTION_WAIT)
   let response: Response | undefined
+  let unreachable = false
   try {
-    response = await fetch(url, { cache: 'no-cache' })
+    response = await fetch(url, { cache: 'no-cache', signal: controller.signal })
     if (response.ok) await cache?.put(url, response.clone()).catch(() => undefined)
   } catch {
     response = undefined
+    unreachable = true
+  } finally {
+    clearTimeout(timer)
   }
-  if (!response?.ok) response = await cache?.match(url)
-  if (!response?.ok) throw new Error('No se pudo cargar la descripción del modelo.')
+  if (!response?.ok) response = stored
+  if (!response?.ok) throw unreachable ? new ModelUnreachableError() : new Error('No se pudo cargar la descripción del modelo.')
   return response.json() as Promise<T>
 }
