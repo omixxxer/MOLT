@@ -15,6 +15,8 @@ interface GarmentDetailPanelProps {
   onDelete: (id: string) => Promise<void>
   /** To the outfits screen, to build an outfit around this garment. */
   onCreateOutfit?: (garment: Garment) => void
+  /** The wardrobe, whose brands the form offers while editing. */
+  wardrobe?: Garment[]
 }
 
 function formatDate(date: string) {
@@ -37,7 +39,7 @@ function missingFields(garment: Garment) {
   return fields.filter((field) => field.missing)
 }
 
-export default function GarmentDetailPanel({ garment, onClose, onSave, onDelete, onCreateOutfit }: GarmentDetailPanelProps) {
+export default function GarmentDetailPanel({ garment, onClose, onSave, onDelete, onCreateOutfit, wardrobe }: GarmentDetailPanelProps) {
   const panelRef = useRef<HTMLElement>(null)
   const [isEditing, setIsEditing] = useState(false)
   useBackLayer(true, onClose)
@@ -134,6 +136,7 @@ export default function GarmentDetailPanel({ garment, onClose, onSave, onDelete,
               garment={garment}
               stored={stored}
               startAt={startAt}
+              wardrobe={wardrobe}
               onSave={async (updated) => {
                 await onSave(updated)
                 setIsEditing(false)

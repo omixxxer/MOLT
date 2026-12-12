@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
+import { brandOptions, canonicalBrand } from './garmentForm/brandOptions'
 import {
   analyzeGarmentImage,
   labelSize,
@@ -78,7 +79,10 @@ interface GarmentFormProps {
   onSwitchToBatch?: (files: File[]) => void
   /** Photos shared to Molt from another app (src/sw.ts), added as the form opens, as from the internet. */
   sharedPhotos?: File[]
-  /** The wardrobe, to warn when the garment being added seems to be in it already («¿Ya la tienes?»). */
+  /**
+   * The wardrobe: its brands are offered while typing one, and, when adding, a garment that seems to be in it
+   * already is pointed out («¿Ya la tienes?»).
+   */
   wardrobe?: Garment[]
   /** Opens a garment of the wardrobe over the form, to compare it. */
   onOpenGarment?: (garment: Garment) => void
@@ -86,6 +90,7 @@ interface GarmentFormProps {
 
 export default function GarmentForm({ garment, stored, startAt, onSave, onCancel, submitLabel, onSwitchToBatch, sharedPhotos, wardrobe, onOpenGarment }: GarmentFormProps) {
   const fieldId = useId()
+  const knownBrands = useMemo(() => brandOptions(wardrobe), [wardrobe])
 
   useEffect(() => {
     if (startAt) document.getElementById(`${fieldId}-section-${startAt}`)?.scrollIntoView?.({ block: 'start' })
@@ -496,13 +501,15 @@ export default function GarmentForm({ garment, stored, startAt, onSave, onCancel
             height: garment.height
           }
       const timestamp = Date.now()
+      // A known brand typed another way («zara») is saved as offered, so the same brand is counted once.
+      const savedBrand = canonicalBrand(brand, knownBrands)
       const analysis = analysisRecord({
         suggestion: analysisSuggestion,
         labelReading,
         labelSize: sizeFromLabel,
         imageChanged,
         garment,
-        values: { category, subcategory, colors, pattern, brand, size, composition }
+        values: { category, subcategory, colors, pattern, brand: savedBrand, size, composition }
       })
       await onSave({
         id: garment?.id ?? crypto.randomUUID(),
@@ -512,7 +519,7 @@ export default function GarmentForm({ garment, stored, startAt, onSave, onCancel
         subcategory: subcategory.trim(),
         colors,
         pattern: pattern.trim() || undefined,
-        brand: brand.trim() || undefined,
+        brand: savedBrand || undefined,
         size: size.trim() || undefined,
         composition: composition.trim() || undefined,
         price: Number(price.replace(',', '.')) > 0 ? Number(price.replace(',', '.')) : undefined,
@@ -695,7 +702,16 @@ export default function GarmentForm({ garment, stored, startAt, onSave, onCancel
                 />
                 <div className="form-field">
                   <FieldHeading htmlFor={`${fieldId}-brand`} label="Marca" suggested={suggested.has('brand')} />
-                  <input id={`${fieldId}-brand`} value={brand} onChange={(event) => { setBrand(event.target.value); edited('brand') }} maxLength={50} />
+                  <input
+                    id={`${fieldId}-brand`}
+                    value={brand}
+                    list={`${fieldId}-brands`}
+                    autoComplete="off"
+                    onChange={(event) => { setBrand(event.target.value); edited('brand') }}
+                    onBlur={() => { const known = canonicalBrand(brand, knownBrands); if (known !== brand) setBrand(known) }}
+                    maxLength={50}
+                  />
+                  <datalist id={`${fieldId}-brands`}>{knownBrands.map((option) => <option key={option} value={option} />)}</datalist>
                 </div>
                 <div className="form-field">
                   <FieldHeading htmlFor={`${fieldId}-size`} label="Talla" suggested={suggested.has('size')} />

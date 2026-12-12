@@ -572,6 +572,7 @@ function App() {
         <Suspense fallback={null}>
           <GarmentDetailPanel
             garment={selectedGarment}
+            wardrobe={garments}
             onCreateOutfit={(garment) => {
               setSelectedGarment(null)
               setOutfitAround({ id: garment.id, nonce: Date.now() })
