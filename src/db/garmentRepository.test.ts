@@ -124,6 +124,24 @@ describe('garmentRepository', () => {
     expect(hasBlob(await garmentRepository.get('a'))).toBe(false)
   })
 
+  it('removes and updates several garments at once, each with its images and code', async () => {
+    for (const id of ['a', 'b', 'c']) await garmentRepository.create(makeGarment(id))
+    const listed = await garmentRepository.list()
+
+    await garmentRepository.updateMany(listed.filter((garment) => garment.id !== 'c').map((garment) => ({ ...garment, availability: 'laundry' as const })))
+    expect((await garmentRepository.list()).map(({ id, availability, code }) => ({ id, availability, code })).sort((x, y) => x.id.localeCompare(y.id))).toEqual([
+      { id: 'a', availability: 'laundry', code: 'CSA-001' },
+      { id: 'b', availability: 'laundry', code: 'CSA-002' },
+      { id: 'c', availability: undefined, code: 'CSA-003' }
+    ])
+    expect(await (await garmentRepository.photos('a'))?.image.text()).toBe('image a')
+
+    await garmentRepository.removeMany(['a', 'b'])
+    expect((await garmentRepository.list()).map((garment) => garment.id)).toEqual(['c'])
+    expect(await database.garmentPhotos.count()).toBe(1)
+    expect(await database.garmentThumbnails.count()).toBe(1)
+  })
+
   it('uses the photo as thumbnail for a garment that has none', async () => {
     await garmentRepository.create(makeGarment('old'))
     await database.garmentThumbnails.delete('old')

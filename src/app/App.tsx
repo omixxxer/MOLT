@@ -21,6 +21,8 @@ import type { TourPage } from '../components/demo/GuidedTour'
 import StarButton from '../components/StarButton'
 import UpdateNotice from '../components/UpdateNotice'
 import { SHARED_PARAM, takeSharedPhotos } from '../sharedPhotos'
+import SelectionBar from '../components/wardrobe/SelectionBar'
+import { askConfirm } from '../components/confirmDialog'
 
 type Page = 'home' | 'wardrobe' | 'add' | 'batch' | 'look' | 'outfits' | 'history' | 'packing'
 
@@ -113,6 +115,9 @@ function App() {
   const [reducedMotion, setReducedMotion] = useState(false)
   const [lookMessage, setLookMessage] = useState('')
   const [outfitAround, setOutfitAround] = useState<{ id: string; nonce: number }>()
+  // Choosing several garments to act on them at once; undefined while not choosing.
+  const [chosen, setChosen] = useState<Set<string>>()
+  const [chosenBusy, setChosenBusy] = useState(false)
   // Photos shared to Molt from another app (src/sharedPhotos.ts): one opens «Una prenda» with it, several «Varias
   // prendas»; a shared link with no photo is told to share the photo. Taken once, and the address is cleaned.
   const [sharedPhotos, setSharedPhotos] = useState<File[]>()
@@ -136,6 +141,10 @@ function App() {
   // Used once: coming back to Outfits later does not start around that garment again.
   useEffect(() => {
     if (page !== 'outfits') setOutfitAround(undefined)
+  }, [page])
+  // Leaving the wardrobe ends the choosing.
+  useEffect(() => {
+    if (page !== 'wardrobe') setChosen(undefined)
   }, [page])
   // Lives here, not in the wardrobe screen, so automatic Drive saves also follow changes made in Outfits.
   const drive = useDriveSync()
@@ -207,6 +216,54 @@ function App() {
         && (categoryFilter === 'Todas' || garment.category === categoryFilter)
     })
   }, [categoryFilter, garments, search])
+
+  // Only what the search and the category show is acted on: a garment chosen and then filtered out is left alone.
+  const chosenGarments = useMemo(() => chosen ? visibleGarments.filter((garment) => chosen.has(garment.id)) : [], [chosen, visibleGarments])
+
+  const toggleChosen = useCallback((id: string) => {
+    setChosen((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }, [])
+
+  async function actOnChosen(act: (garments: Garment[]) => Promise<string | undefined>) {
+    if (!chosenGarments.length) return
+    setError('')
+    setChosenBusy(true)
+    try {
+      const message = await act(chosenGarments)
+      if (message === undefined) return
+      await refreshGarments()
+      setChosen(undefined)
+      setLookMessage(message)
+    } catch {
+      setError('No se pudieron cambiar las prendas elegidas. Inténtalo de nuevo.')
+    } finally {
+      setChosenBusy(false)
+    }
+  }
+
+  const prendas = (count: number) => `${count} ${count === 1 ? 'prenda' : 'prendas'}`
+
+  const setChosenAvailability = (availability: 'laundry' | 'available') => actOnChosen(async (list) => {
+    const changing = list.filter((garment) => (garment.availability ?? 'available') !== availability)
+    if (changing.length) await garmentRepository.updateMany(changing.map((garment) => ({ ...garment, availability })))
+    return availability === 'laundry'
+      ? `${prendas(list.length)} en la lavadora: no ${list.length === 1 ? 'saldrá' : 'saldrán'} en los outfits hasta que ${list.length === 1 ? 'vuelva' : 'vuelvan'}.`
+      : `${prendas(list.length)} ${list.length === 1 ? 'disponible' : 'disponibles'} de nuevo.`
+  })
+
+  const deleteChosen = () => actOnChosen(async (list) => {
+    const question = list.length === 1
+      ? `¿Eliminar «${getGarmentLabel(list[0]!)}»? No se puede deshacer.`
+      : `¿Eliminar ${list.length} prendas? No se puede deshacer. Los outfits guardados con ellas avisarán de que faltan.`
+    if (!await askConfirm(question, list.length === 1 ? 'Eliminar prenda' : `Eliminar ${list.length} prendas`)) return undefined
+    await garmentRepository.removeMany(list.map((garment) => garment.id))
+    return `${prendas(list.length)} ${list.length === 1 ? 'eliminada' : 'eliminadas'}.`
+  })
 
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>()
@@ -308,7 +365,7 @@ function App() {
           )}
 
           {page === 'wardrobe' && (
-            <section aria-labelledby="wardrobe-title">
+            <section aria-labelledby="wardrobe-title" onKeyDown={(event) => { if (event.key === 'Escape' && chosen) setChosen(undefined) }}>
               <WardrobeData garments={garments} onImported={afterImport} drive={drive}>
                 {({ menu, notices, chooseBackup }) => <>
               <div className="page-heading">
@@ -346,11 +403,16 @@ function App() {
 
               {garments.length > 0 && (
                 <div className="wardrobe-toolbar">
-                  <label className="search-field">
-                    <HugeiconsIcon icon={Search01Icon} size={16} />
-                    <span className="visually-hidden">Buscar prendas</span>
-                    <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setDisplayCount(40) }} placeholder="Buscar en tu armario" />
-                  </label>
+                  <div className="wardrobe-search-row">
+                    <label className="search-field">
+                      <HugeiconsIcon icon={Search01Icon} size={16} />
+                      <span className="visually-hidden">Buscar prendas</span>
+                      <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setDisplayCount(40) }} placeholder="Buscar en tu armario" />
+                    </label>
+                    <button type="button" className="wardrobe-select" aria-pressed={Boolean(chosen)} onClick={() => setChosen(chosen ? undefined : new Set())}>
+                      Seleccionar
+                    </button>
+                  </div>
                   <div className="category-chips" role="group" aria-label="Filtrar por categoría">
                     {['Todas', ...garmentCategories.filter((category) => categoryCounts.has(category))].map((category) => (
                       <button key={category} type="button" aria-pressed={categoryFilter === category} onClick={() => { setCategoryFilter(category); setDisplayCount(40) }}>
@@ -369,9 +431,17 @@ function App() {
                   <p>Cambia el texto o la categoría para ver más resultados.</p>
                 </section>
               ) : (
-                <ul className="garment-grid">
+                <ul className="garment-grid" data-choosing={chosen ? '' : undefined}>
                   {visibleGarments.slice(0, displayCount).map((garment) => (
-                    <li key={garment.id}><GarmentCard garment={garment} label={getGarmentLabel(garment)} onOpen={() => setSelectedGarment(garment)} /></li>
+                    <li key={garment.id}>
+                      <GarmentCard
+                        garment={garment}
+                        label={getGarmentLabel(garment)}
+                        selected={chosen ? chosen.has(garment.id) : undefined}
+                        onOpen={() => chosen ? toggleChosen(garment.id) : setSelectedGarment(garment)}
+                        onLongPress={() => chosen ? toggleChosen(garment.id) : setChosen(new Set([garment.id]))}
+                      />
+                    </li>
                   ))}
                 </ul>
               )}
@@ -380,6 +450,19 @@ function App() {
                   <p>Mostrando {displayCount} de {visibleGarments.length} prendas.</p>
                   <button className="button button-outline" type="button" onClick={() => setDisplayCount((count) => count + 40)}>Cargar 40 más</button>
                 </div>
+              )}
+              {chosen && visibleGarments.length > 0 && (
+                <SelectionBar
+                  count={chosenGarments.length}
+                  total={visibleGarments.length}
+                  busy={chosenBusy}
+                  onSelectAll={() => setChosen(new Set(visibleGarments.map((garment) => garment.id)))}
+                  onClear={() => setChosen(new Set())}
+                  onLaundry={() => void setChosenAvailability('laundry')}
+                  onAvailable={() => void setChosenAvailability('available')}
+                  onDelete={() => void deleteChosen()}
+                  onClose={() => setChosen(undefined)}
+                />
               )}
             </section>
           )}

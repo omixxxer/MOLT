@@ -109,5 +109,15 @@ export const garmentRepository = {
     await database.garmentPhotos.delete(id)
     await database.garmentThumbnails.delete(id)
   }),
+  /** Several garments and their images in one transaction: either all go or none does. */
+  removeMany: (ids: string[]) => database.transaction('rw', garmentTables(), async () => {
+    await database.garments.bulkDelete(ids)
+    await database.garmentPhotos.bulkDelete(ids)
+    await database.garmentThumbnails.bulkDelete(ids)
+  }),
+  /** The data of several garments (e.g. their availability) in one transaction; photos and codes are kept. */
+  updateMany: (garments: Garment[]) => database.transaction('rw', [database.garments], async () => {
+    await database.garments.bulkPut(garments)
+  }),
   count: () => database.garments.count()
 }

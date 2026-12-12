@@ -496,6 +496,56 @@ describe('wardrobe flow', () => {
     expect(await screen.findByText('No encontramos esa prenda.')).toBeInTheDocument()
   })
 
+  it('chooses several garments to send to the laundry or delete at once, only among those shown', async () => {
+    await database.garments.bulkAdd([plainGarment('a', 'Camisa azul'), plainGarment('b', 'Camisa roja'), plainGarment('c', 'Polo verde')])
+    const user = userEvent.setup()
+    await renderInWardrobe()
+    await screen.findByRole('button', { name: 'Camisa azul' })
+
+    await user.click(screen.getByRole('button', { name: 'Seleccionar' }))
+    const bar = screen.getByRole('region', { name: 'Acciones con las prendas elegidas' })
+    expect(within(bar).getByRole('button', { name: /Eliminar/ })).toBeDisabled()
+    // While choosing, a card is chosen instead of opened.
+    await user.click(screen.getByRole('button', { name: 'Camisa azul' }))
+    await user.click(screen.getByRole('button', { name: 'Polo verde' }))
+    expect(screen.getByRole('button', { name: 'Camisa azul' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(within(bar).getByRole('status')).toHaveTextContent('2 elegidas')
+
+    // A chosen garment hidden by the search is left alone.
+    await user.type(screen.getByLabelText('Buscar prendas'), 'azul')
+    expect(within(bar).getByRole('status')).toHaveTextContent('1 elegida')
+    await user.click(within(bar).getByRole('button', { name: /A la lavadora/ }))
+    expect(await screen.findByText(/1 prenda en la lavadora: no saldrá en los outfits/)).toBeInTheDocument()
+    expect((await database.garments.get('a'))?.availability).toBe('laundry')
+    expect((await database.garments.get('c'))?.availability).toBeUndefined()
+    expect(screen.queryByRole('region', { name: 'Acciones con las prendas elegidas' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('button', { name: 'Camisa azul' })).getByText('Lavadora')).toBeInTheDocument()
+
+    await user.clear(screen.getByLabelText('Buscar prendas'))
+    await user.click(screen.getByRole('button', { name: 'Seleccionar' }))
+    await user.click(screen.getByRole('button', { name: 'Elegir las 3' }))
+    await user.click(screen.getByRole('button', { name: 'Quitar todas' }))
+    await user.click(screen.getByRole('button', { name: 'Camisa roja' }))
+    await user.click(screen.getByRole('button', { name: 'Polo verde' }))
+    await user.click(screen.getByRole('button', { name: /^Eliminar$/ }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('¿Eliminar 2 prendas? No se puede deshacer.')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    expect(await database.garments.count()).toBe(3)
+
+    await user.click(screen.getByRole('button', { name: /^Eliminar$/ }))
+    await user.click(await screen.findByRole('button', { name: 'Eliminar 2 prendas' }))
+    expect(await screen.findByText('2 prendas eliminadas.')).toBeInTheDocument()
+    expect((await database.garments.toArray()).map((garment) => garment.id)).toEqual(['a'])
+    expect(screen.queryByRole('button', { name: 'Polo verde' })).not.toBeInTheDocument()
+
+    // Escape stops choosing.
+    await user.click(screen.getByRole('button', { name: 'Seleccionar' }))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('region', { name: 'Acciones con las prendas elegidas' })).not.toBeInTheDocument()
+  })
+
   it('empty, offers both ways to add, a guided tour and a backup, without the heading button', async () => {
     const user = userEvent.setup()
     await renderInWardrobe()
