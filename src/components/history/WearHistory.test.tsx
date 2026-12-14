@@ -121,7 +121,7 @@ describe('HomeScreen', () => {
   afterEach(() => vi.useRealTimers())
 
   function home() {
-    const props = { onNavigate: vi.fn(), onOpenGarment: vi.fn() }
+    const props = { onNavigate: vi.fn(), onOpenGarment: vi.fn(), onAdjust: vi.fn() }
     render(<HomeScreen garments={wardrobe()} loading={false} {...props} />)
     return { user: userEvent.setup(), ...props }
   }
@@ -161,8 +161,8 @@ describe('HomeScreen', () => {
     expect(localStorage.getItem('molt-planned-outfit')).toBeNull()
   })
 
-  it('offers a few different ideas, and wears the one being looked at', async () => {
-    const { user } = home()
+  it('offers a few different ideas, adjusts or wears the one being looked at', async () => {
+    const { user, onAdjust } = home()
     const today = await screen.findByRole('region', { name: 'Outfit del día' })
     expect(await within(today).findByText(/^Idea 1 de [23]$/)).toBeInTheDocument()
     const collage = () => within(today).getAllByRole('img').find((image) => image.classList.contains('outfit-collage'))!.getAttribute('aria-label')
@@ -171,6 +171,12 @@ describe('HomeScreen', () => {
     expect(await within(today).findByText(/^Idea 2 de [23]$/)).toBeInTheDocument()
     const second = collage()
     expect(second).not.toBe(first)
+
+    // «Ver y ajustar» takes this idea to Outfits' studio, with the name it has here.
+    await user.click(within(today).getByRole('button', { name: 'Ver y ajustar' }))
+    const [look] = onAdjust.mock.calls[0]!
+    expect(look.garmentIds.join(', ')).toBe(second)
+    expect(within(today).getByText(look.name)).toHaveClass('home-today-name')
 
     await user.click(screen.getByRole('button', { name: 'Me lo pongo hoy' }))
     expect(await screen.findByRole('heading', { name: 'Hoy llevas' })).toBeInTheDocument()
@@ -210,7 +216,7 @@ describe('HomeScreen', () => {
   })
 
   it('guides the first steps: what is missing, then the first outfit, and ticks them off as they are done', async () => {
-    const props = { onNavigate: vi.fn(), onOpenGarment: vi.fn() }
+    const props = { onNavigate: vi.fn(), onOpenGarment: vi.fn(), onAdjust: vi.fn() }
     const { rerender } = render(<HomeScreen garments={[garment('camisa', 'Top')]} loading={false} {...props} />)
     const user = userEvent.setup()
     const steps = await screen.findByRole('region', { name: 'Primeros pasos' })

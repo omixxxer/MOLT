@@ -199,6 +199,14 @@ describe('OutfitGenerator', () => {
     expect(onBoard()).toContain('chinos')
   })
 
+  it('opens the studio with the idea chosen in Inicio, and its ideas are one step back', async () => {
+    const { user } = setup(wardrobe(), { startLook: { garmentIds: ['polo', 'chinos', 'zapatillas'], name: 'Paseo en azul', nonce: 1 } })
+    expect(await screen.findByRole('heading', { level: 1, name: /Crear outfit/ })).toBeInTheDocument()
+    await waitFor(() => expect([...onBoard()].sort()).toEqual(['chinos', 'polo', 'zapatillas']))
+    await user.click(screen.getByRole('button', { name: /Ideas/ }))
+    expect((await ideas()).length).toBeGreaterThan(0)
+  })
+
   it('starts around the garment it comes from: its ideas all have it, and it stays fixed', async () => {
     const { user } = setup(wardrobe(), { startGarmentId: { id: 'polo', nonce: 1 } })
     const found = await ideas()

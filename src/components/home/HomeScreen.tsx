@@ -68,6 +68,8 @@ interface HomeScreenProps {
   loading: boolean
   onNavigate: (page: 'batch' | 'outfits' | 'history' | 'packing' | 'wardrobe' | AddWay) => void
   onOpenGarment: (garment: Garment) => void
+  /** «Ver y ajustar»: the idea being looked at, in Outfits' studio. */
+  onAdjust: (look: { garmentIds: string[]; name: string }) => void
 }
 
 /**
@@ -75,7 +77,7 @@ interface HomeScreenProps {
  * first outfit is worn; and always today's outfit and how the wardrobe is being used. While starting out, a guided
  * tour over an example wardrobe.
  */
-export default function HomeScreen({ garments, loading, onNavigate, onOpenGarment }: HomeScreenProps) {
+export default function HomeScreen({ garments, loading, onNavigate, onOpenGarment, onAdjust }: HomeScreenProps) {
   const [data, setData] = useState<OutfitData>(emptyOutfitData)
   const [history, setHistory] = useState<Awaited<ReturnType<typeof loadWearHistory>>>()
   const [stepsHidden, setStepsHidden] = useState(firstStepsHidden)
@@ -254,7 +256,13 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
                       {tomorrow && proposal && !proposal.planned && (
                         <StarButton onClick={() => changePlan({ day: targetDay, garmentIds: proposal.candidate.garments.map((garment) => garment.id) })}>Me lo pongo mañana</StarButton>
                       )}
-                      <button type="button" className="button button-outline" onClick={() => onNavigate('outfits')}>{worn ? 'Crear otro' : 'Ver y ajustar'}</button>
+                      <button
+                        type="button"
+                        className="button button-outline"
+                        onClick={() => worn || !proposal ? onNavigate('outfits') : onAdjust({ garmentIds: proposal.candidate.garments.map((garment) => garment.id), name: shownName })}
+                      >
+                        {worn ? 'Crear otro' : 'Ver y ajustar'}
+                      </button>
                       {!worn && proposal?.planned && <button type="button" className="studio-link" onClick={() => changePlan(undefined)}>Quitar lo preparado</button>}
                     </div>
                   </div>
