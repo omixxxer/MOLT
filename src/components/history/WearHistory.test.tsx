@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { database } from '../../db/database'
@@ -113,6 +113,13 @@ describe('WearHistory', () => {
 })
 
 describe('HomeScreen', () => {
+  // Midday: from 22:00 on, Inicio dresses for tomorrow.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 14, 12, 0))
+  })
+  afterEach(() => vi.useRealTimers())
+
   function home() {
     const props = { onNavigate: vi.fn(), onOpenGarment: vi.fn() }
     render(<HomeScreen garments={wardrobe()} loading={false} {...props} />)
@@ -128,6 +135,60 @@ describe('HomeScreen', () => {
     expect(await database.outfitFeedback.count()).toBe(1)
     await user.click(screen.getByRole('button', { name: /Ver el historial: 1 día apuntado/ }))
     expect(onNavigate).toHaveBeenCalledWith('history')
+  })
+
+  it('in the evening proposes for tomorrow, and keeps what is prepared for the next morning without counting it', async () => {
+    vi.setSystemTime(new Date(2026, 11, 14, 23, 0))
+    const { user } = home()
+    expect(await screen.findByRole('heading', { name: 'Para mañana' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Me lo pongo hoy' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Me lo pongo mañana' }))
+    expect(await screen.findByText('Preparado. Mañana lo tendrás aquí para apuntarlo.')).toBeInTheDocument()
+    // A plan, not a wearing: nothing counts until it is worn on its day.
+    expect(await database.outfitFeedback.count()).toBe(0)
+    const plan = JSON.parse(localStorage.getItem('molt-planned-outfit')!) as { day: string; garmentIds: string[] }
+    expect(plan.day).toBe('2026-12-15')
+    cleanup()
+
+    vi.setSystemTime(new Date(2026, 11, 15, 8, 0))
+    home()
+    expect(await screen.findByRole('heading', { name: 'Para hoy' })).toBeInTheDocument()
+    expect(screen.getByText('Lo dejaste preparado ayer.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Me lo pongo hoy' }))
+    expect(await screen.findByRole('heading', { name: 'Hoy llevas' })).toBeInTheDocument()
+    const [event] = await database.outfitFeedback.toArray()
+    expect([...event!.garmentIds].sort()).toEqual([...plan.garmentIds].sort())
+    expect(localStorage.getItem('molt-planned-outfit')).toBeNull()
+  })
+
+  it('in the morning offers only today, for whoever is about to leave home', async () => {
+    vi.setSystemTime(new Date(2026, 11, 14, 9, 0))
+    home()
+    expect(await screen.findByRole('heading', { name: 'Para hoy' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Me lo pongo hoy' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Día' })).not.toBeInTheDocument()
+  })
+
+  it('from midday until 22:00 dresses for today, with tomorrow to choose (also when going out to dinner)', async () => {
+    vi.setSystemTime(new Date(2026, 11, 14, 21, 30))
+    const { user } = home()
+    expect(await screen.findByRole('heading', { name: 'Para hoy' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Mañana', pressed: false }))
+    expect(screen.getByRole('heading', { name: 'Para mañana' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Me lo pongo mañana' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Hoy', pressed: false }))
+    expect(screen.getByRole('heading', { name: 'Para hoy' })).toBeInTheDocument()
+  })
+
+  it('from 22:00 offers only tomorrow, and takes a plan away', async () => {
+    vi.setSystemTime(new Date(2026, 11, 14, 22, 30))
+    const { user } = home()
+    expect(await screen.findByRole('heading', { name: 'Para mañana' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Día' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Me lo pongo mañana' }))
+    await user.click(await screen.findByRole('button', { name: 'Quitar lo preparado' }))
+    expect(await screen.findByRole('button', { name: 'Me lo pongo mañana' })).toBeInTheDocument()
+    expect(localStorage.getItem('molt-planned-outfit')).toBeNull()
   })
 
   it('guides the first steps: what is missing, then the first outfit, and ticks them off as they are done', async () => {
