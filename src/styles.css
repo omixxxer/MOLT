@@ -678,6 +678,7 @@ button.choice-chip { font-family: inherit; }
 .home-today-look { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 14px; }
 @media (min-width: 560px) { .home-today-look { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .home-today-look .outfit-collage { background: var(--white); }
+.home-today .look-card { width: 100%; }
 .home-today-info { display: grid; gap: 8px; align-content: center; }
 .home-today-name { margin: 0; font-family: var(--serif); font-size: 20px; line-height: 1.2; }
 .home-today-why { margin: 0; font-size: var(--text-body); line-height: 1.45; opacity: .8; }

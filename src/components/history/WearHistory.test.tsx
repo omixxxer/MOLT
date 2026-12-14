@@ -161,6 +161,24 @@ describe('HomeScreen', () => {
     expect(localStorage.getItem('molt-planned-outfit')).toBeNull()
   })
 
+  it('offers a few different ideas, and wears the one being looked at', async () => {
+    const { user } = home()
+    const today = await screen.findByRole('region', { name: 'Outfit del día' })
+    expect(await within(today).findByText(/^Idea 1 de [23]$/)).toBeInTheDocument()
+    const collage = () => within(today).getAllByRole('img').find((image) => image.classList.contains('outfit-collage'))!.getAttribute('aria-label')
+    const first = collage()
+    await user.click(within(today).getByRole('button', { name: 'Idea siguiente' }))
+    expect(await within(today).findByText(/^Idea 2 de [23]$/)).toBeInTheDocument()
+    const second = collage()
+    expect(second).not.toBe(first)
+
+    await user.click(screen.getByRole('button', { name: 'Me lo pongo hoy' }))
+    expect(await screen.findByRole('heading', { name: 'Hoy llevas' })).toBeInTheDocument()
+    expect(collage()).toBe(second)
+    // What is worn is one outfit: nothing to swipe.
+    expect(within(today).queryByRole('group', { name: 'Ideas de outfit' })).not.toBeInTheDocument()
+  })
+
   it('in the morning offers only today, for whoever is about to leave home', async () => {
     vi.setSystemTime(new Date(2026, 11, 14, 9, 0))
     home()
