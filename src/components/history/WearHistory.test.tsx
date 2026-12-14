@@ -113,7 +113,7 @@ describe('WearHistory', () => {
 })
 
 describe('HomeScreen', () => {
-  // Midday: from the evening on, Inicio dresses for tomorrow.
+  // Midday: from 22:00 on, Inicio dresses for tomorrow.
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 11, 14, 12, 0))
@@ -161,8 +161,17 @@ describe('HomeScreen', () => {
     expect(localStorage.getItem('molt-planned-outfit')).toBeNull()
   })
 
-  it('goes back to today in the evening when asked, and takes a plan away', async () => {
-    vi.setSystemTime(new Date(2026, 11, 14, 21, 0))
+  it('still dresses for today when going out to dinner, and tomorrow is there when asked', async () => {
+    vi.setSystemTime(new Date(2026, 11, 14, 21, 30))
+    const { user } = home()
+    expect(await screen.findByRole('heading', { name: 'Para hoy' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Mañana', pressed: false }))
+    expect(screen.getByRole('heading', { name: 'Para mañana' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Me lo pongo mañana' })).toBeInTheDocument()
+  })
+
+  it('goes back to today at night when asked, and takes a plan away', async () => {
+    vi.setSystemTime(new Date(2026, 11, 14, 22, 30))
     const { user } = home()
     await user.click(await screen.findByRole('button', { name: 'Me lo pongo mañana' }))
     await user.click(await screen.findByRole('button', { name: 'Quitar lo preparado' }))

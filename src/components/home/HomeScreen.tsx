@@ -21,8 +21,11 @@ import { readPlannedOutfit, savePlannedOutfit, type PlannedOutfit } from './plan
 /** «Primeros pasos» hidden by hand (a convenience of this browser only: without storage it is offered again). */
 const FIRST_STEPS_KEY = 'molt-first-steps-hidden'
 const dateFormat = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long' })
-/** From this hour Inicio dresses for tomorrow: whoever looks at night is getting the next day's clothes ready. */
-const EVENING_HOUR = 20
+/**
+ * From this hour Inicio dresses for tomorrow: whoever looks at night is getting the next day's clothes ready. Not
+ * earlier, since someone going out to dinner late still dresses for today; «Mañana» is there before it.
+ */
+const EVENING_HOUR = 22
 
 /** The time, kept current while the page stays open (a phone wakes it the next morning); to the hour is enough. */
 function useNow() {
