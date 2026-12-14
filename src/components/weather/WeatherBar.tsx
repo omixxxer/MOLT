@@ -34,10 +34,12 @@ interface WeatherBarProps {
   showDays?: boolean
   /** A temperature set by hand wins over the forecast. */
   manualTemperature?: string
+  /** The day, when it is not today and there is no choosing it here: «Mañana en Castellón». */
+  dayLabel?: string
 }
 
 /** The weather being dressed for, and where to change the city. */
-export default function WeatherBar({ forecast, showDays, manualTemperature }: WeatherBarProps) {
+export default function WeatherBar({ forecast, showDays, manualTemperature, dayLabel }: WeatherBarProps) {
   const { place, setPlace, offset, setOffset, day, loading, stale, error } = forecast
   const [editing, setEditing] = useState(false)
   const [query, setQuery] = useState(place ? placeLabel(place) : '')
@@ -49,7 +51,7 @@ export default function WeatherBar({ forecast, showDays, manualTemperature }: We
         {manualTemperature
           ? <span>{manualTemperature} °C, indicado por ti</span>
           : place
-            ? <span><strong>{place.name}</strong>{day ? <> · {weatherSummary(day)} · {day.conditions[0]}{day.temperatureCelsius !== day.high && <> · sensación {day.temperatureCelsius} °C</>}</> : loading ? ' · consultando el tiempo…' : ''}</span>
+            ? <span>{dayLabel && `${dayLabel} en `}<strong>{place.name}</strong>{day ? <> · {weatherSummary(day)} · {day.conditions[0]}{day.temperatureCelsius !== day.high && <> · sensación {day.temperatureCelsius} °C</>}</> : loading ? ' · consultando el tiempo…' : ''}</span>
             : <span>Sin previsión: se usa la temporada</span>}
         {place && showDays && !manualTemperature && (
           <span className="weather-days" role="group" aria-label="Día">

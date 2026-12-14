@@ -63,7 +63,8 @@ export function useDayForecast(): DayForecast {
       return
     }
     const controller = new AbortController()
-    setResult((current) => ({ ...current, error: '', loading: true }))
+    // Not the other day's weather while this one's arrives.
+    setResult({ stale: false, error: '', loading: true })
     getForecast(place, date, 1, { signal: controller.signal })
       .then(({ days, stale }) => setResult({ day: days[0], stale, error: '', loading: false }))
       .catch((reason: unknown) => {
