@@ -15,7 +15,8 @@ export function readSavedPlace(): Place | undefined {
   }
 }
 
-function savePlace(place: Place | undefined) {
+/** The city every screen dresses for; each reads it again when it opens. */
+export function savePlace(place: Place | undefined) {
   if (isDemo()) return
   try {
     if (place) localStorage.setItem(PLACE_KEY, JSON.stringify(place))

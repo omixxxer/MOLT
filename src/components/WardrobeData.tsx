@@ -16,10 +16,12 @@ interface WardrobeDataProps {
   onImported: () => Promise<unknown>
   drive: DriveSync
   /**
-   * Places the menu (next to the other page actions) and the notices (below the heading). `chooseBackup` opens the
-   * same file chooser as «Importar copia», for the empty wardrobe (undefined in the example wardrobe).
+   * Places the menu (next to the other page actions) and the notices (below the heading); or, in Ajustes, the same
+   * options as a list (`items`), in place of the menu: one or the other, as they share the file chooser.
+   * `chooseBackup` opens the same file chooser as «Importar copia», for the empty wardrobe (undefined in the example
+   * wardrobe).
    */
-  children: (parts: { menu: ReactNode; notices: ReactNode; chooseBackup?: () => void }) => ReactNode
+  children: (parts: { menu: ReactNode; items: ReactNode; notices: ReactNode; chooseBackup?: () => void }) => ReactNode
 }
 
 function download(file: Blob, name: string) {
@@ -212,11 +214,20 @@ export default function WardrobeData({ garments, onImported, drive, children }: 
 
   const exportedAt = pending && new Intl.DateTimeFormat('es', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(pending.backup.exportedAt))
 
-  const menuElement = (
+  const fileChooser = (
+    <input
+      ref={fileInput}
+      className="visually-hidden"
+      type="file"
+      accept=".zip,application/zip"
+      aria-label="Seleccionar copia del armario"
+      tabIndex={-1}
+      onChange={(event) => void chooseBackup(event.target.files?.[0])}
+    />
+  )
+
+  const options = (
     <>
-      <details className="data-menu" ref={menu}>
-        <summary className="button button-outline" aria-disabled={Boolean(busy)}>{busy || 'Datos'}</summary>
-        <div className="data-menu-items">
           <button type="button" onClick={() => void exportBackup()} disabled={Boolean(busy) || garments.length === 0}>
             Exportar copia del armario
             <small>Prendas, fotos, outfits y preferencias en un ZIP que se guarda en tu dispositivo</small>
@@ -263,17 +274,26 @@ export default function WardrobeData({ garments, onImported, drive, children }: 
             Privacidad
             <small>Qué se guarda aquí, qué se procesa aquí y qué sale solo si lo usas{drive.configured ? ', también con Google Drive' : ''}</small>
           </a>
-        </div>
+    </>
+  )
+
+  const menuElement = (
+    <>
+      <details className="data-menu" ref={menu}>
+        <summary className="button button-outline" aria-disabled={Boolean(busy)}>{busy || 'Datos'}</summary>
+        <div className="data-menu-items">{options}</div>
       </details>
-      <input
-        ref={fileInput}
-        className="visually-hidden"
-        type="file"
-        accept=".zip,application/zip"
-        aria-label="Seleccionar copia del armario"
-        tabIndex={-1}
-        onChange={(event) => void chooseBackup(event.target.files?.[0])}
-      />
+      {fileChooser}
+    </>
+  )
+
+  const itemsElement = (
+    <>
+      <div className="data-menu-items data-list" aria-busy={Boolean(busy)}>
+        {busy && <p className="data-menu-note" role="status">{busy}</p>}
+        {options}
+      </div>
+      {fileChooser}
     </>
   )
 
@@ -353,6 +373,6 @@ export default function WardrobeData({ garments, onImported, drive, children }: 
   )
 
   // In the example there is nothing to keep: no copies, no Drive, no imports into data that is deleted on leaving.
-  if (isDemo()) return children({ menu: null, notices: null })
-  return children({ menu: menuElement, notices, chooseBackup: busy ? undefined : () => fileInput.current?.click() })
+  if (isDemo()) return children({ menu: null, items: null, notices: null })
+  return children({ menu: menuElement, items: itemsElement, notices, chooseBackup: busy ? undefined : () => fileInput.current?.click() })
 }
