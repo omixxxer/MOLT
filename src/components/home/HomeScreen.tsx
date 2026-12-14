@@ -22,9 +22,11 @@ import { readPlannedOutfit, savePlannedOutfit, type PlannedOutfit } from './plan
 const FIRST_STEPS_KEY = 'molt-first-steps-hidden'
 const dateFormat = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long' })
 /**
- * From this hour Inicio dresses for tomorrow: whoever looks at night is getting the next day's clothes ready. Not
- * earlier, since someone going out to dinner late still dresses for today; «Mañana» is there before it.
+ * The day Inicio dresses for. In the morning only today, for whoever is about to leave home; from midday, today with
+ * «Hoy / Mañana» to look ahead; from 22:00, only tomorrow, as whoever looks at night is getting the next day's
+ * clothes ready (not earlier: someone going out to dinner late still dresses for today).
  */
+const MIDDAY_HOUR = 13
 const EVENING_HOUR = 22
 
 /** The time, kept current while the page stays open (a phone wakes it the next morning); to the hour is enough. */
@@ -79,7 +81,7 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
   const now = useNow()
   const empty = !loading && garments.length === 0
   const [plan, setPlan] = useState<PlannedOutfit | undefined>(() => readPlannedOutfit())
-  // The day dressed for: tomorrow in the evening, unless chosen by hand (which lasts until the day changes).
+  // Between midday and the evening, the day chosen with «Hoy / Mañana» (which lasts until the day changes).
   const [chosen, setChosen] = useState<{ on: string; offset: 0 | 1 }>()
 
   const reload = useCallback(async () => {
@@ -93,7 +95,9 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
   }, [reload])
 
   const today = localDay(now)
-  const offset = chosen?.on === today ? chosen.offset : now.getHours() >= EVENING_HOUR ? 1 : 0
+  const hour = now.getHours()
+  const choosable = hour >= MIDDAY_HOUR && hour < EVENING_HOUR
+  const offset = hour >= EVENING_HOUR ? 1 : choosable && chosen?.on === today ? chosen.offset : 0
   const tomorrow = offset === 1
   const target = useMemo(() => new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12), [now, offset])
   const targetDay = localDay(target)
@@ -211,14 +215,16 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
       {garments.length > 0 && history && (
         <div className="home-layout">
           <section className="home-today" aria-label="Outfit del día">
-            {/* Today, or tomorrow from the evening on: whoever looks at night is getting the next day's clothes ready. */}
+            {/* Only today in the morning, only tomorrow from 22:00, and both to choose from in between. */}
             <div className="home-today-head">
               <h2>{worn ? 'Hoy llevas' : tomorrow ? 'Para mañana' : 'Para hoy'}</h2>
-              <span className="weather-days" role="group" aria-label="Día">
-                {(['Hoy', 'Mañana'] as const).map((label, index) => (
-                  <button key={label} type="button" aria-pressed={offset === index} onClick={() => setChosen({ on: today, offset: index as 0 | 1 })}>{label}</button>
-                ))}
-              </span>
+              {choosable && (
+                <span className="weather-days" role="group" aria-label="Día">
+                  {(['Hoy', 'Mañana'] as const).map((label, index) => (
+                    <button key={label} type="button" aria-pressed={offset === index} onClick={() => setChosen({ on: today, offset: index as 0 | 1 })}>{label}</button>
+                  ))}
+                </span>
+              )}
             </div>
             {shownGarments.length > 0 ? (
               <>

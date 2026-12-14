@@ -161,26 +161,34 @@ describe('HomeScreen', () => {
     expect(localStorage.getItem('molt-planned-outfit')).toBeNull()
   })
 
-  it('still dresses for today when going out to dinner, and tomorrow is there when asked', async () => {
+  it('in the morning offers only today, for whoever is about to leave home', async () => {
+    vi.setSystemTime(new Date(2026, 11, 14, 9, 0))
+    home()
+    expect(await screen.findByRole('heading', { name: 'Para hoy' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Me lo pongo hoy' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Día' })).not.toBeInTheDocument()
+  })
+
+  it('from midday until 22:00 dresses for today, with tomorrow to choose (also when going out to dinner)', async () => {
     vi.setSystemTime(new Date(2026, 11, 14, 21, 30))
     const { user } = home()
     expect(await screen.findByRole('heading', { name: 'Para hoy' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Mañana', pressed: false }))
     expect(screen.getByRole('heading', { name: 'Para mañana' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Me lo pongo mañana' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Hoy', pressed: false }))
+    expect(screen.getByRole('heading', { name: 'Para hoy' })).toBeInTheDocument()
   })
 
-  it('goes back to today at night when asked, and takes a plan away', async () => {
+  it('from 22:00 offers only tomorrow, and takes a plan away', async () => {
     vi.setSystemTime(new Date(2026, 11, 14, 22, 30))
     const { user } = home()
-    await user.click(await screen.findByRole('button', { name: 'Me lo pongo mañana' }))
+    expect(await screen.findByRole('heading', { name: 'Para mañana' })).toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Día' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Me lo pongo mañana' }))
     await user.click(await screen.findByRole('button', { name: 'Quitar lo preparado' }))
     expect(await screen.findByRole('button', { name: 'Me lo pongo mañana' })).toBeInTheDocument()
     expect(localStorage.getItem('molt-planned-outfit')).toBeNull()
-
-    await user.click(screen.getByRole('button', { name: 'Hoy', pressed: false }))
-    expect(screen.getByRole('heading', { name: 'Para hoy' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Me lo pongo hoy' })).toBeInTheDocument()
   })
 
   it('guides the first steps: what is missing, then the first outfit, and ticks them off as they are done', async () => {
