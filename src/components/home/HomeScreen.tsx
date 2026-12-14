@@ -5,6 +5,7 @@ import { loadWearHistory, logWear } from '../../stats/wearLog'
 import type { Garment } from '../../types/domain'
 import { GarmentThumbnail } from '../GarmentPhoto'
 import { garmentLabel } from '../OutfitBoard'
+import LookCarousel from '../outfits/LookCarousel'
 import OutfitCollage from '../outfits/OutfitCollage'
 import { outfitName } from '../../outfits/outfitNames'
 import { emptyOutfitData, loadOutfitData, type OutfitData } from '../outfits/outfitData'
@@ -27,6 +28,8 @@ const dateFormat = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeri
  * clothes ready (not earlier: someone going out to dinner late still dresses for today).
  */
 const MIDDAY_HOUR = 13
+/** Ideas to choose from: a few, so Inicio still decides for you and does not become a second Outfits. */
+const PROPOSALS = 3
 const EVENING_HOUR = 22
 
 /** The time, kept current while the page stays open (a phone wakes it the next morning); to the hour is enough. */
@@ -65,6 +68,8 @@ interface HomeScreenProps {
   loading: boolean
   onNavigate: (page: 'batch' | 'outfits' | 'history' | 'packing' | 'wardrobe' | AddWay) => void
   onOpenGarment: (garment: Garment) => void
+  /** «Ver y ajustar»: the idea being looked at, in Outfits' studio. */
+  onAdjust: (look: { garmentIds: string[]; name: string }) => void
 }
 
 /**
@@ -72,7 +77,7 @@ interface HomeScreenProps {
  * first outfit is worn; and always today's outfit and how the wardrobe is being used. While starting out, a guided
  * tour over an example wardrobe.
  */
-export default function HomeScreen({ garments, loading, onNavigate, onOpenGarment }: HomeScreenProps) {
+export default function HomeScreen({ garments, loading, onNavigate, onOpenGarment, onAdjust }: HomeScreenProps) {
   const [data, setData] = useState<OutfitData>(emptyOutfitData)
   const [history, setHistory] = useState<Awaited<ReturnType<typeof loadWearHistory>>>()
   const [stepsHidden, setStepsHidden] = useState(firstStepsHidden)
@@ -114,15 +119,19 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
     const found = plan.garmentIds.map((id) => garments.find((garment) => garment.id === id)).filter((garment): garment is Garment => Boolean(garment))
     return found.length === plan.garmentIds.length ? found : undefined
   }, [garments, plan, targetDay])
-  // The prepared outfit; if none, for today the same proposal Outfits opens with, as long as the plan there has not changed.
-  const proposal = useMemo(() => {
-    if (!history || worn || !garments.length) return undefined
+  // The prepared outfit alone; if none, a few ideas, the first for today the same Outfits opens with (as long as the
+  // plan there has not changed) and the others as different from it as the wardrobe allows.
+  const proposals = useMemo(() => {
+    if (!history || worn || !garments.length) return []
     const context: OutfitContext = { occasion: 'Diario', season: seasonOfDate(target), ...weatherContext(weather) }
     const options = { preferences: data.preferences, feedback: data.feedback, wear: data.wear, seed: targetDay }
-    if (planned) return { candidate: scoreOutfit(planned, context, options), context, planned: true }
-    const [candidate] = generateOutfitCandidates(garments, context, { ...options, limit: 1 })
-    return candidate && { candidate, context, planned: false }
+    if (planned) return [{ candidate: scoreOutfit(planned, context, options), context, planned: true }]
+    return generateOutfitCandidates(garments, context, { ...options, limit: PROPOSALS }).map((candidate) => ({ candidate, context, planned: false }))
   }, [data, garments, history, planned, target, targetDay, weather, worn])
+  // The idea being looked at, for that day; back to the first when the day changes.
+  const [looking, setLooking] = useState<{ day: string; index: number }>()
+  const shown = looking?.day === targetDay && looking.index < proposals.length ? looking.index : 0
+  const proposal = proposals[shown]
   const shownGarments = worn
     ? worn.garmentIds.map((id) => garments.find((garment) => garment.id === id)).filter((garment): garment is Garment => Boolean(garment))
     : proposal?.candidate.garments ?? []
@@ -230,7 +239,10 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
               <>
                 {/* The outfit as a collage, with its name and what to do: the garments are in the picture, not listed. */}
                 <div className="home-today-look">
-                  <OutfitCollage garments={shownGarments} />
+                  {/* A few ideas to swipe between, or tap the arrows and dots; what is worn or prepared, alone. */}
+                  <LookCarousel count={worn ? 1 : proposals.length} index={shown} changed={false} onGo={(index) => setLooking({ day: targetDay, index })}>
+                    <OutfitCollage garments={shownGarments} />
+                  </LookCarousel>
                   <div className="home-today-info">
                     <p className="home-today-name">{shownName}</p>
                     {!worn && proposal?.planned && (
@@ -244,7 +256,13 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
                       {tomorrow && proposal && !proposal.planned && (
                         <StarButton onClick={() => changePlan({ day: targetDay, garmentIds: proposal.candidate.garments.map((garment) => garment.id) })}>Me lo pongo mañana</StarButton>
                       )}
-                      <button type="button" className="button button-outline" onClick={() => onNavigate('outfits')}>{worn ? 'Crear otro' : 'Ver y ajustar'}</button>
+                      <button
+                        type="button"
+                        className="button button-outline"
+                        onClick={() => worn || !proposal ? onNavigate('outfits') : onAdjust({ garmentIds: proposal.candidate.garments.map((garment) => garment.id), name: shownName })}
+                      >
+                        {worn ? 'Crear otro' : 'Ver y ajustar'}
+                      </button>
                       {!worn && proposal?.planned && <button type="button" className="studio-link" onClick={() => changePlan(undefined)}>Quitar lo preparado</button>}
                     </div>
                   </div>

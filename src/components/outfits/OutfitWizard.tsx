@@ -58,6 +58,8 @@ interface OutfitWizardProps {
   startGarmentId?: string
   /** A saved outfit to change («Cambiar»): straight to the last step. */
   editing?: Outfit
+  /** An idea chosen elsewhere (Inicio's «Ver y ajustar»): straight to the studio with it, as if chosen among the ideas. */
+  startLook?: { garmentIds: string[]; name: string }
   onChanged: () => Promise<void>
   onAvailabilityChange: (garment: Garment) => Promise<void>
   onShowSaved: () => void
@@ -72,20 +74,22 @@ const STEPS: Array<[Step, string]> = [['start', 'Empezar'], ['ideas', 'Ideas'], 
  * ideas Molt proposes for it as collages, best first, and the studio to change and save the one chosen. «Por estilo»
  * and «Desde una prenda» are a screen of their own within the first step, where the plan or the garment is chosen.
  */
-export default function OutfitWizard({ garments, data, manualTemperature, startGarmentId, editing, onChanged, onAvailabilityChange, onShowSaved, onCreateNew }: OutfitWizardProps) {
-  const [step, setStep] = useState<Step>(editing ? 'adjust' : startGarmentId ? 'ideas' : 'start')
+export default function OutfitWizard({ garments, data, manualTemperature, startGarmentId, editing, startLook, onChanged, onAvailabilityChange, onShowSaved, onCreateNew }: OutfitWizardProps) {
+  const [step, setStep] = useState<Step>(editing || startLook ? 'adjust' : startGarmentId ? 'ideas' : 'start')
   const [begin, setBegin] = useState<WizardStart>(startGarmentId ? { mode: 'garment', garmentId: startGarmentId } : { mode: 'surprise' })
   /** The screen of «Por estilo» or «Desde una prenda» within the first step; none, the four ways to begin. */
   const [sub, setSub] = useState<'style' | 'garment'>()
   // Back goes through the steps: from the studio to the ideas, from these to the screen they came from (the plan or
-  // the garment, or the four ways to begin), and from that screen to the four ways.
-  useBackLayer(step !== 'start' && !editing && !startGarmentId, () => setStep('start'))
+  // the garment, or the four ways to begin), and from that screen to the four ways. An idea from Inicio goes back there.
+  useBackLayer(step !== 'start' && !editing && !startGarmentId && !startLook, () => setStep('start'))
   useBackLayer(step === 'start' && sub !== undefined, () => openSub(undefined))
-  useBackLayer(step === 'adjust' && !editing && begin.mode !== 'empty', () => setStep('ideas'))
+  useBackLayer(step === 'adjust' && !editing && !startLook && begin.mode !== 'empty', () => setStep('ideas'))
   const [occasion, setOccasion] = useState<OutfitTemplate>('Diario')
   const [aesthetic, setAesthetic] = useState('')
   const [category, setCategory] = useState('')
-  const [studioStart, setStudioStart] = useState<StudioStart | undefined>(editing && { garmentIds: editing.garmentIds, nonce: 1, lock: true })
+  const [studioStart, setStudioStart] = useState<StudioStart | undefined>(
+    editing ? { garmentIds: editing.garmentIds, nonce: 1, lock: true } : startLook && { garmentIds: startLook.garmentIds, nonce: 1, name: startLook.name }
+  )
   const [extra, setExtra] = useState<OutfitCandidate[]>([])
   const shown = useRef(new Set<string>())
   // On a phone the ideas are a deck to swipe, one at a time and big, instead of a grid to scroll.

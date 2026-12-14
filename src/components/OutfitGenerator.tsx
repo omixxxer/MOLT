@@ -19,6 +19,8 @@ interface OutfitGeneratorProps {
   onAddGarments?: () => void
   /** A garment to build an outfit around, coming from its detail in the wardrobe. */
   startGarmentId?: { id: string; nonce: number }
+  /** An outfit to adjust, coming from Inicio's «Ver y ajustar»: the studio with it. */
+  startLook?: { garmentIds: string[]; name: string; nonce: number }
 }
 
 type OutfitView = 'studio' | 'saved'
@@ -28,13 +30,15 @@ type OutfitView = 'studio' | 'saved'
  * ideas Molt proposes, and the studio to adjust and save one. Coming from a garment, the ideas around it. Its settings
  * (temperature by hand, preferred colours and styles) open from an icon by the title.
  */
-export default function OutfitGenerator({ garments, onAvailabilityChange, onAddGarments, startGarmentId }: OutfitGeneratorProps) {
-  const [view, setView] = useState<OutfitView>(startGarmentId ? 'studio' : 'saved')
+export default function OutfitGenerator({ garments, onAvailabilityChange, onAddGarments, startGarmentId, startLook }: OutfitGeneratorProps) {
+  const [view, setView] = useState<OutfitView>(startGarmentId || startLook ? 'studio' : 'saved')
   const [data, setData] = useState<OutfitData>(emptyOutfitData)
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   /** Each «Crear outfit» (or «Cambiar», or a garment to start from) is a new run of the wizard. */
-  const [session, setSession] = useState<{ key: number; garmentId?: string; editingId?: string }>(() => ({ key: 0, garmentId: startGarmentId?.id }))
+  const [session, setSession] = useState<{ key: number; garmentId?: string; editingId?: string; look?: { garmentIds: string[]; name: string } }>(
+    () => ({ key: 0, garmentId: startGarmentId?.id, look: startLook && { garmentIds: startLook.garmentIds, name: startLook.name } })
+  )
   const [manualTemperature, setManualTemperature] = useState('')
   const [settingsOpen, setSettingsOpen] = useState(false)
   const wardrobeStyles = [...new Set(garments.flatMap((garment) => garment.styles).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'))
@@ -71,6 +75,13 @@ export default function OutfitGenerator({ garments, onAvailabilityChange, onAddG
     setView('studio')
   }, [startGarmentId?.nonce]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // An idea sent from Inicio while this screen is open: the studio with it.
+  useEffect(() => {
+    if (!startLook) return
+    setSession((current) => (current.look && current.key === 0 ? current : { key: current.key + 1, look: { garmentIds: startLook.garmentIds, name: startLook.name } }))
+    setView('studio')
+  }, [startLook?.nonce]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const editing = session.editingId ? data.outfits.find((outfit) => outfit.id === session.editingId) : undefined
 
   async function savePreferences(next: UserPreferences) {
@@ -88,7 +99,8 @@ export default function OutfitGenerator({ garments, onAvailabilityChange, onAddG
     setView(next)
     document.getElementById('outfits-title')?.scrollIntoView?.({ block: 'start' })
   }
-  useBackLayer(view === 'studio' && garments.length > 0, () => show('saved'))
+  // Coming from Inicio with an idea, back returns to Inicio.
+  useBackLayer(view === 'studio' && garments.length > 0 && !session.look, () => show('saved'))
 
   return (
     <section className="feature-screen outfit-generator" aria-labelledby="outfits-title">
@@ -136,6 +148,7 @@ export default function OutfitGenerator({ garments, onAvailabilityChange, onAddG
               manualTemperature={manualTemperature}
               startGarmentId={session.garmentId}
               editing={editing}
+              startLook={session.look}
               onChanged={reload}
               onAvailabilityChange={onAvailabilityChange}
               onShowSaved={() => show('saved')}

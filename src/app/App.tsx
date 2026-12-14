@@ -117,6 +117,8 @@ function App() {
   const [reducedMotion, setReducedMotion] = useState(false)
   const [lookMessage, setLookMessage] = useState('')
   const [outfitAround, setOutfitAround] = useState<{ id: string; nonce: number }>()
+  // The idea seen in Inicio, to adjust in Outfits' studio.
+  const [outfitLook, setOutfitLook] = useState<{ garmentIds: string[]; name: string; nonce: number }>()
   // Choosing several garments to act on them at once; undefined while not choosing.
   const [chosen, setChosen] = useState<Set<string>>()
   const [chosenBusy, setChosenBusy] = useState(false)
@@ -142,7 +144,10 @@ function App() {
   }, [])
   // Used once: coming back to Outfits later does not start around that garment again.
   useEffect(() => {
-    if (page !== 'outfits') setOutfitAround(undefined)
+    if (page !== 'outfits') {
+      setOutfitAround(undefined)
+      setOutfitLook(undefined)
+    }
   }, [page])
   // Leaving the wardrobe ends the choosing.
   useEffect(() => {
@@ -368,7 +373,16 @@ function App() {
           <ErrorBoundary key={page}>
           {page === 'home' && (
             <Suspense fallback={<ScreenLoader />}>
-              <HomeScreen garments={garments} loading={loading} onNavigate={setPage} onOpenGarment={setSelectedGarment} />
+              <HomeScreen
+                garments={garments}
+                loading={loading}
+                onNavigate={setPage}
+                onOpenGarment={setSelectedGarment}
+                onAdjust={(look) => {
+                  setOutfitLook({ ...look, nonce: Date.now() })
+                  setPage('outfits')
+                }}
+              />
             </Suspense>
           )}
 
@@ -536,7 +550,7 @@ function App() {
 
           {page === 'outfits' && (
             <Suspense fallback={<ScreenLoader />}>
-              <OutfitGenerator garments={garments} onAvailabilityChange={updateAvailability} onAddGarments={() => setPage('batch')} startGarmentId={outfitAround} />
+              <OutfitGenerator garments={garments} onAvailabilityChange={updateAvailability} onAddGarments={() => setPage('batch')} startGarmentId={outfitAround} startLook={outfitLook} />
             </Suspense>
           )}
           {page === 'history' && (
