@@ -69,6 +69,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .privacy-note { display: flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ink); font-size: var(--text-small); text-decoration: none; }
 .privacy-note:hover .privacy-long, .privacy-note:hover .privacy-short { text-decoration: underline; }
 .privacy-short { display: none; }
+/* At the top right, the privacy note and the settings, a step quieter than the page's own buttons. */
+.header-actions { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.settings-open { flex: none; color: var(--ink); text-decoration: none; }
+.settings-open:hover { background: var(--soft-surface); }
+.settings-open[aria-current] { border-color: var(--lavender); background: #efeaf8; color: var(--lavender); }
+.settings-open:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .privacy-indicator { width: 8px; height: 8px; border-radius: 50%; background: var(--lavender); }
 .screen-content {
   width: min(1120px, 100%);
@@ -1823,6 +1829,15 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .weight-track > span { display: block; height: 100%; border-radius: inherit; background: var(--lavender); }
 .weight-bars small { font-size: var(--text-small); opacity: .72; }
 .settings-how .score-note { margin: 0 0 10px; font-size: var(--text-small); opacity: .72; }
+/* Ajustes as a page: its groups one under another, as wide as reads well, each with its title and its cards. */
+.settings-groups { display: grid; gap: 32px; max-width: 720px; }
+.settings-group { display: grid; gap: 10px; }
+.settings-group-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.settings-group-head h2 { margin: 0; font-family: var(--serif); font-size: 21px; font-weight: 500; }
+.settings-group-note { margin: -4px 0 2px; font-size: var(--text-label); opacity: .72; }
+.settings-screen .place-field { width: min(100%, 380px); }
+/* Armario's «Datos» as a list on the page instead of a menu. */
+.data-menu-items.data-list { position: static; width: auto; padding: 6px; border-color: var(--line); border-radius: 14px; box-shadow: none; }
 .settings-footer { position: sticky; bottom: -20px; display: flex; justify-content: flex-end; gap: 8px; margin: 4px -20px -20px; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--white); }
 @media (max-width: 720px) {
   .settings-section { grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding: 12px; }

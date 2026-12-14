@@ -96,6 +96,32 @@ describe('wardrobe flow', () => {
     expect(screen.queryByRole('button', { name: 'Combinar con mi armario' })).not.toBeInTheDocument()
   })
 
+  it('opens every setting from the button at the top right: style, city, and copies with help', async () => {
+    vi.mocked(readWardrobeBackup).mockResolvedValue({
+      exportedAt: '2026-10-30T12:00:00.000Z', garments: [], outfits: [], preferences: [], outfitFeedback: [], trendPacks: [],
+      garmentCodeCounters: []
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('link', { name: 'Ajustes' }))
+    expect(await screen.findByRole('heading', { level: 1, name: /Ajustes/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('aria-current', 'page')
+    expect(window.location.hash).toBe('#ajustes')
+
+    // Saved at once, where Outfits reads it.
+    await user.click(screen.getByRole('button', { name: 'Negro' }))
+    await waitFor(async () => expect((await database.preferences.get('current'))?.preferredColors).toEqual(['Negro']))
+    await user.click(screen.getByRole('button', { name: 'Restablecer' }))
+    await waitFor(async () => expect((await database.preferences.get('current'))?.preferredColors).toEqual([]))
+
+    expect(screen.getByRole('region', { name: 'Tu ciudad' })).toBeInTheDocument()
+    // Armario's «Datos» as a list, working the same.
+    expect(screen.getByRole('button', { name: /Ver un recorrido/ })).toBeInTheDocument()
+    await user.upload(screen.getByLabelText('Seleccionar copia del armario'), new File(['zip'], 'molt-armario.zip', { type: 'application/zip' }))
+    expect(await screen.findByText(/copia del 30 de octubre de 2026/)).toBeInTheDocument()
+    await database.preferences.clear()
+  })
+
   it('keeps adding garments inside the wardrobe flow, not in bottom navigation', async () => {
     const user = userEvent.setup()
     await renderInWardrobe()

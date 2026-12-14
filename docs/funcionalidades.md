@@ -14,6 +14,7 @@ Qué hace Molt, pantalla por pantalla, con las reglas, los umbrales y las medici
 - [Inicio e historial](#inicio-e-historial)
 - [Maleta](#maleta)
 - [Previsión del tiempo](#previsión-del-tiempo)
+- [Ajustes](#ajustes)
 
 ## Armario
 - Galería de tarjetas con búsqueda (nombre, marca, color, código…) siempre a mano y filtros por categoría con su número de prendas; carga 40 prendas por tanda y solo lee de la base las miniaturas de las prendas que muestra. Si hay un lote de fotos en curso, un aviso lleva de vuelta a él.
@@ -110,3 +111,9 @@ El **estilo** es el nivel de vestir en cuatro niveles (Deportivo, Diario, Arregl
 - **Sin conexión:** respuestas guardadas (3 horas la previsión, 7 días las medias), última previsión si no hay red, un reintento, tiempo límite y errores que dicen qué hacer.
 
 Datos de [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). **Su API gratuita es solo para uso no comercial;** una versión de pago de Molt necesitará su plan comercial.
+
+## Ajustes
+El engranaje de arriba a la derecha, en todas las pantallas, abre **Ajustes** (`#ajustes`, [`SettingsScreen.tsx`](../src/components/settings/SettingsScreen.tsx)): todos los ajustes de la app en una página, que se guardan al momento en este navegador.
+- **Tu estilo:** colores, estéticas y forma de vestir preferidos, y cómo elige Molt los outfits. Es el mismo componente ([`StylePreferences.tsx`](../src/components/outfits/StylePreferences.tsx)) que el botón «Ajustes» de Outfits, que sigue allí. La temperatura a mano solo está en Outfits, porque es para esa visita.
+- **Tiempo:** la ciudad de la previsión, la misma que se cambia en la barra del tiempo.
+- **Copias, datos y ayuda:** las mismas opciones que el menú «Datos» de Armario, en forma de lista: copia en archivo y en Google Drive, mejorar los recortes, exportar los datos de entrenamiento, el recorrido y la privacidad. En el armario de ejemplo no hay copias.
