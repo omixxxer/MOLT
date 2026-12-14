@@ -1,6 +1,6 @@
 import EmptyState from '../components/EmptyState'
 import { pageIcons } from '../components/pageIcons'
-import { CheckmarkSquare02Icon, Search01Icon } from '@hugeicons/core-free-icons'
+import { CheckmarkSquare02Icon, Search01Icon, Settings02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react'
 import { pageFromHash, usePageHistory } from './backNavigation'
@@ -24,7 +24,7 @@ import { SHARED_PARAM, takeSharedPhotos } from '../sharedPhotos'
 import SelectionBar from '../components/wardrobe/SelectionBar'
 import { askConfirm } from '../components/confirmDialog'
 
-type Page = 'home' | 'wardrobe' | 'add' | 'batch' | 'look' | 'outfits' | 'history' | 'packing'
+type Page = 'home' | 'wardrobe' | 'add' | 'batch' | 'look' | 'outfits' | 'history' | 'packing' | 'settings'
 
 // Loaded when first needed, so the wardrobe opens without them: the form and the detail bring the analyser,
 // Outfits and Maleta their own screens, and the animated background its WebGL library.
@@ -39,6 +39,7 @@ const HomeScreen = lazy(() => import('../components/home/HomeScreen'))
 const WearHistory = lazy(() => import('../components/history/WearHistory'))
 const PatternWaves = lazy(() => import('../components/PatternWaves.jsx'))
 const GuidedTour = lazy(() => import('../components/demo/GuidedTour'))
+const SettingsScreen = lazy(() => import('../components/settings/SettingsScreen'))
 
 function ScreenLoader() {
   return <div className="loading-state"><LatticeLoader label="Cargando" pattern="ripple" fontSize={13} showTimer={false} /></div>
@@ -70,7 +71,8 @@ const pageHrefs: Record<Page, string> = {
   batch: '#armario',
   look: '#armario',
   outfits: '#outfits',
-  packing: '#maleta'
+  packing: '#maleta',
+  settings: '#ajustes'
 }
 
 /** The address of each page, so reloading opens it again. */
@@ -352,7 +354,13 @@ function App() {
             <MoltMark />
             Molt<span aria-hidden="true">.</span>
           </a>
-          <a className="privacy-note" href="/privacidad.html" title="Privacidad: qué se guarda aquí, qué se procesa aquí y qué sale solo si lo pides"><span className="privacy-indicator" /><span className="privacy-long">{localStorageMessage}</span><span className="privacy-short">Guardado en este navegador</span></a>
+          <div className="header-actions">
+            <a className="privacy-note" href="/privacidad.html" title="Privacidad: qué se guarda aquí, qué se procesa aquí y qué sale solo si lo pides"><span className="privacy-indicator" /><span className="privacy-long">{localStorageMessage}</span><span className="privacy-short">Guardado en este navegador</span></a>
+            {/* Every setting of the app, in one page. */}
+            <a className="icon-button settings-open" href="#ajustes" onClick={(event) => { event.preventDefault(); setPage('settings') }} aria-label="Ajustes" title="Ajustes" aria-current={page === 'settings' ? 'page' : undefined}>
+              <HugeiconsIcon icon={Settings02Icon} size={19} />
+            </a>
+          </div>
         </header>
 
         {demo && <DemoBanner onLeave={() => exitDemo()} leaving={leavingDemo} onTour={tourOpen ? undefined : () => setTourOpen(true)} />}
@@ -551,6 +559,7 @@ function App() {
             </Suspense>
           )}
           {page === 'packing' && <Suspense fallback={<ScreenLoader />}><TripPlanner garments={garments} onAvailabilityChange={updateAvailability} onAddGarments={() => setPage('batch')} /></Suspense>}
+          {page === 'settings' && <Suspense fallback={<ScreenLoader />}><SettingsScreen garments={garments} drive={drive} onImported={afterImport} /></Suspense>}
           </ErrorBoundary>
         </main>
 
