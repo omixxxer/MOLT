@@ -38,7 +38,7 @@ async function text(blob: Blob | undefined) {
 
 async function clearAll() {
   await Promise.all([database.garments, database.garmentPhotos, database.garmentThumbnails, database.garmentCodeCounters, database.outfits, database.preferences,
-    database.outfitFeedback, database.trendPacks].map((table) => table.clear()))
+    database.outfitFeedback, database.trendPacks, database.plannedOutfits].map((table) => table.clear()))
 }
 
 afterEach(clearAll)
@@ -101,6 +101,21 @@ describe('wardrobe backup', () => {
     expect((await database.garments.get('elsewhere'))?.code).toBe('SDC-003')
     expect(await database.garments.count()).toBe(3)
     expect(await importWardrobeBackup(await readWardrobeBackup(archive), 'merge')).toMatchObject({ added: 0, unchanged: 2 })
+  })
+
+  it('keeps the planned outfits, one per day: merging, a day already planned here keeps its plan', async () => {
+    const plan = (id: string, day: string, outfitId: string) => ({ id, day, outfitId, garmentIds: ['a'], createdAt: '2026-12-01T00:00:00.000Z' })
+    await database.plannedOutfits.bulkAdd([plan('p1', '2030-01-01', 'o1'), plan('p2', '2030-01-02', 'o1')])
+    const archive = await createWardrobeBackup()
+    await clearAll()
+
+    await importWardrobeBackup(await readWardrobeBackup(archive), 'replace')
+    expect((await database.plannedOutfits.toArray()).map((entry) => entry.id).sort()).toEqual(['p1', 'p2'])
+
+    await clearAll()
+    await database.plannedOutfits.add(plan('local', '2030-01-01', 'o9'))
+    await importWardrobeBackup(await readWardrobeBackup(archive), 'merge')
+    expect((await database.plannedOutfits.orderBy('day').toArray()).map((entry) => entry.id)).toEqual(['local', 'p2'])
   })
 
   it('rejects files that are not a backup or come from a newer app', async () => {

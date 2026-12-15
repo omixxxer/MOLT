@@ -78,7 +78,7 @@ export default function WardrobeStatsView({ garments, entries, onOpenGarment }: 
         <Tile value={garments.length ? `${Math.round(stats.usedGarments / garments.length * 100)} %` : '—'} label="del armario en uso" />
         <Tile value={cost.perWear === undefined ? '—' : money.format(cost.perWear)} label="de coste por puesta" />
       </div>
-      {!stats.wears && <p className="calendar-empty">Nada apuntado en este periodo. Marca «Me lo pongo hoy» en Outfits, o apunta días en el calendario.</p>}
+      {!stats.wears && <p className="calendar-empty">Nada apuntado en este periodo. Usa «Me lo pongo» en Inicio u Outfits, o apunta días en el calendario.</p>}
 
       <div className="stat-sections">
         {stats.mostWorn.length > 0 && (

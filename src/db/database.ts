@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable, type Table } from 'dexie'
-import type { DressLevel, Garment, GarmentPhotos, LegacyFormality, Outfit, OutfitFeedback, TrendPack, Trip, UserPreferences } from '../types/domain'
+import type { DressLevel, Garment, GarmentPhotos, LegacyFormality, Outfit, OutfitFeedback, PlannedOutfit, TrendPack, Trip, UserPreferences } from '../types/domain'
 import { assignMissingCodes, codeCounters } from './garmentCodes'
 import { upgradeGarmentName, upgradeGarmentToV6 } from './garmentUpgrades'
 import { DEMO_DATABASE_NAME, isDemo } from '../demo/demoMode'
@@ -23,6 +23,7 @@ export class WardrobeDatabase extends Dexie {
   garmentPhotos!: EntityTable<GarmentPhotos & { garmentId: string }, 'garmentId'>
   /** Thumbnails, read only for the garments on screen. */
   garmentThumbnails!: EntityTable<{ garmentId: string; thumbnail: Blob }, 'garmentId'>
+  plannedOutfits!: EntityTable<PlannedOutfit, 'id'>
 
   /** `legacyName`: a database from before the app was renamed, whose contents are brought here on opening. */
   constructor(name = DATABASE_NAME, legacyName?: string) {
@@ -136,6 +137,8 @@ export class WardrobeDatabase extends Dexie {
           if (upgraded) ref.value = upgraded
         })
       })
+    // Outfits planned for coming days, one per day.
+    this.version(11).stores({ plannedOutfits: 'id, &day' })
     if (legacyName) this.on('ready', () => moveLegacyDatabase(this, legacyName))
   }
 }

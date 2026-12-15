@@ -809,6 +809,9 @@ button.choice-chip { font-family: inherit; }
 .calendar-day:not(:disabled):hover { border-color: var(--lavender); }
 .calendar-day[aria-pressed=true] { border-color: var(--ink); }
 .calendar-day.worn { background: #EFECF5; }
+/* A coming day with a plan: dashed, as it does not count yet. */
+.calendar-day.planned { border-style: dashed; background: #F6F3FB; }
+.calendar-day.planned img { opacity: .75; }
 .calendar-day img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 14px 3px 3px; object-fit: contain; mix-blend-mode: multiply; }
 .calendar-number { position: absolute; top: 2px; left: 4px; z-index: 1; font-size: var(--text-small); font-weight: 600; }
 .calendar-day.today .calendar-number { padding: 0 4px; border-radius: 8px; color: var(--white); background: var(--ink); }
@@ -819,6 +822,30 @@ button.choice-chip { font-family: inherit; }
 .calendar-entry .studio-link { display: inline-flex; align-items: center; justify-self: start; gap: 4px; }
 .calendar-empty { margin: 0; font-size: var(--text-body); line-height: 1.5; }
 .calendar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.calendar-plan { padding: 12px; border: 1.5px dashed var(--lavender-soft); border-radius: 10px; background: #F6F3FB; }
+.calendar-plan-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+
+/* «Me lo pongo» asks the day: a small panel above its button. */
+.wear-day { position: relative; display: inline-flex; }
+.studio-actions .wear-day { flex: 1 1 110px; }
+.studio-actions .wear-day > .button { flex: 1; }
+.wear-day-panel { position: absolute; bottom: calc(100% + 8px); z-index: 20; display: grid; gap: 10px; width: min(300px, calc(100vw - 32px)); padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); box-shadow: 0 14px 36px rgba(45, 40, 56, .22); color: var(--ink); text-align: left; }
+.wear-day-panel[data-side=below] { top: calc(100% + 8px); bottom: auto; }
+/* The card whose day is being asked comes over its neighbours (each card is a layer of its own). */
+.saved-card:has(.wear-day-panel) { position: relative; z-index: 30; }
+.wear-day-title { margin: 0; font-size: var(--text-label); font-weight: 650; }
+.wear-day-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wear-day-option { display: grid; gap: 2px; min-height: 52px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 9px; background: var(--white); text-align: left; }
+.wear-day-option strong { font-size: 15px; }
+.wear-day-option span { font-size: var(--text-label); opacity: .75; }
+.wear-day-option[data-suggested] { border-color: var(--ink); }
+.wear-day-option:hover:not(:disabled) { border-color: var(--lavender); background: #F6F3FB; }
+.wear-day-option:disabled { cursor: default; opacity: .5; }
+.wear-day-other { display: flex; align-items: flex-end; gap: 8px; }
+.wear-day-other label { display: grid; flex: 1; gap: 4px; font-size: var(--text-label); font-weight: 600; }
+.wear-day-other input { min-height: 40px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.wear-day-other .button { min-height: 40px; }
+.wear-day-note { margin: 0; font-size: var(--text-label); opacity: .75; line-height: 1.45; }
 .calendar-choices { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .calendar-choices button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: transparent; font-size: var(--text-body); text-align: left; }
 .calendar-choices button:hover { background: var(--soft-surface); }
@@ -1555,6 +1582,7 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .wizard-ideas { display: grid; gap: 14px; }
 .wizard-ideas-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; }
 .wizard-ideas-head .trip-back { margin: 0; }
+.wizard-ideas-day { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .wizard-summary { margin: 4px 0 0; font-size: var(--text-body); opacity: .8; }
 .wizard-idea-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
 .wizard-idea-grid li { animation: batch-rise .3s ease both; }

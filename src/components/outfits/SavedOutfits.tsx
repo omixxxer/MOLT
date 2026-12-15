@@ -2,7 +2,10 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { Delete02Icon, PencilEdit02Icon, Tick02Icon, TShirtIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { database } from '../../db/database'
-import { createOutfitFeedback } from '../../outfits/outfitGenerator'
+import { useDressDay } from '../../outfits/dayBands'
+import { localDay } from '../../stats/wardrobeStats'
+import { wearOn } from '../../stats/plans'
+import WearDayPicker, { dayName } from './WearDayPicker'
 import type { Garment, Outfit } from '../../types/domain'
 import { askConfirm } from '../confirmDialog'
 import { FlipCard } from './reactBitsOutfits'
@@ -47,6 +50,9 @@ interface SavedOutfitsProps {
 export default function SavedOutfits({ garments, data, onChanged, onOpen, onCreate }: SavedOutfitsProps) {
   const [filter, setFilter] = useState<Filter>('all')
   const [error, setError] = useState('')
+  const [done, setDone] = useState('')
+  // The day «Me lo pongo» offers first, by the hour (as in Inicio): today, or tomorrow from 22:00.
+  const { today, targetDay } = useDressDay()
   const kept = data.outfits.filter((outfit) => outfit.favorite || outfit.kind === 'manual' || outfit.wornAt)
   const shown = kept
     .filter((outfit) => filter === 'all' || (filter === 'worn' ? outfit.wornAt : outfit.favorite || outfit.kind === 'manual'))
@@ -55,6 +61,7 @@ export default function SavedOutfits({ garments, data, onChanged, onOpen, onCrea
 
   async function run(action: () => Promise<unknown>, message: string) {
     setError('')
+    setDone('')
     try {
       await action()
       await onChanged()
@@ -63,12 +70,10 @@ export default function SavedOutfits({ garments, data, onChanged, onOpen, onCrea
     }
   }
 
-  function wear(outfit: Outfit) {
-    const at = new Date().toISOString()
-    return run(() => database.transaction('rw', database.outfits, database.outfitFeedback, async () => {
-      await database.outfits.put({ ...outfit, wornAt: at })
-      await database.outfitFeedback.add(createOutfitFeedback('worn', outfit.garmentIds, outfit.id, at))
-    }), 'No se pudo guardar esta acción en el historial local.')
+  /** «Me lo pongo» on a day: recorded as worn on a day today or gone, planned for a coming one. */
+  async function wear(outfit: Outfit, day: string) {
+    await run(() => wearOn(outfit, day, today), 'No se pudo guardar esta acción en el historial local.')
+    setDone(day > today ? `«${outfit.name || outfit.occasion}» planificado para ${dayName(day, today)}.` : `«${outfit.name || outfit.occasion}» apuntado ${dayName(day, today)}.`)
   }
 
   function rename(outfit: Outfit, name: string) {
@@ -101,13 +106,14 @@ export default function SavedOutfits({ garments, data, onChanged, onOpen, onCrea
         ))}
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
+      {done && !error && <p className="outfit-notice" role="status">{done}</p>}
       <div className="saved-grid">
         {shown.map((outfit) => {
           const outfitGarments = outfit.garmentIds.map((id) => garments.find((garment) => garment.id === id)).filter((garment): garment is Garment => Boolean(garment))
           const count = wearings(outfit)
           const title = outfit.name || outfit.occasion
           const missing = outfit.garmentIds.length - outfitGarments.length
-          const wornToday = Boolean(outfit.wornAt) && sameDay(new Date(outfit.wornAt!), new Date())
+          const wornToday = Boolean(outfit.wornAt) && localDay(new Date(outfit.wornAt!)) === today
           return (
             <article className="saved-card" key={outfit.id}>
               {/* React Bits' FlipCard is the card itself: the collage in front; touched (or dragged sideways) it turns to
@@ -155,7 +161,7 @@ export default function SavedOutfits({ garments, data, onChanged, onOpen, onCrea
                   </div>
                 )}
               />
-              {/* Name and when, with «Me lo pongo hoy» as a small button beside them. */}
+              {/* Name and when, with «Me lo pongo» as a small button beside them: it asks the day. */}
               <div className="saved-foot">
                 <div className="saved-foot-text">
                   <OutfitName key={title} title={title} onRename={(value) => rename(outfit, value === outfit.occasion ? '' : value)} />
@@ -163,17 +169,19 @@ export default function SavedOutfits({ garments, data, onChanged, onOpen, onCrea
                     {outfit.occasion} · {outfit.wornAt ? `puesto ${daysAgo(outfit.wornAt)}${count > 1 ? ` · ${count} veces` : ''}` : `guardado ${daysAgo(outfit.createdAt)}`}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="saved-wear"
-                  onClick={() => void wear(outfit)}
-                  disabled={wornToday}
-                  aria-label={wornToday ? 'Puesto hoy' : 'Me lo pongo hoy'}
-                  title={wornToday ? 'Puesto hoy' : 'Me lo pongo hoy'}
-                >
-                  <HugeiconsIcon icon={wornToday ? Tick02Icon : TShirtIcon} size={16} />
-                  <span>Hoy</span>
-                </button>
+                <WearDayPicker
+                  suggested={targetDay}
+                  today={today}
+                  done={wornToday ? [today] : []}
+                  align="end"
+                  onChoose={(day) => wear(outfit, day)}
+                  trigger={(props) => (
+                    <button type="button" className="saved-wear" aria-label={`Me lo pongo: ${title}`} title="Me lo pongo" {...props}>
+                      <HugeiconsIcon icon={wornToday ? Tick02Icon : TShirtIcon} size={16} />
+                      <span>{wornToday ? 'Puesto hoy' : 'Me lo pongo'}</span>
+                    </button>
+                  )}
+                />
               </div>
             </article>
           )

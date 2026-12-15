@@ -14,7 +14,6 @@ import {
   type OutfitTemplate
 } from '../../outfits/outfitGenerator'
 import { outfitName } from '../../outfits/outfitNames'
-import { localDay } from '../../stats/wardrobeStats'
 import { garmentCategories, type Garment, type Outfit } from '../../types/domain'
 import { weatherContext } from '../../weather/openMeteo'
 import { useDayForecast } from '../../weather/useDayForecast'
@@ -23,6 +22,7 @@ import { garmentLabel } from '../OutfitBoard'
 import type { OutfitData } from './outfitData'
 import OutfitCollage from './OutfitCollage'
 import OutfitStudio, { type StudioStart } from './OutfitStudio'
+import { useDressDay } from '../../outfits/dayBands'
 import LookCarousel from './LookCarousel'
 import { useMediaQuery } from '../useMediaQuery'
 
@@ -99,7 +99,14 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
   useEffect(() => {
     if (phone && step === 'ideas') document.getElementById('wizard-ideas-title')?.scrollIntoView?.({ block: 'start' })
   }, [phone, step])
+  // The day to dress for follows the hour, as in Inicio: today, «Hoy / Mañana» from 13:00, tomorrow from 22:00.
+  const dressDay = useDressDay()
   const forecast = useDayForecast()
+  const { setOffset: setForecastOffset } = forecast
+  useEffect(() => setForecastOffset(dressDay.offset), [dressDay.offset, setForecastOffset])
+  // Only that day's weather: while tomorrow's arrives, the season.
+  const weather = forecast.day?.date === dressDay.targetDay ? forecast.day : undefined
+  const forWhen = dressDay.tomorrow ? 'mañana' : 'hoy'
   // The wardrobe's aesthetics, the most worn first, with how many garments carry each.
   const aesthetics = useMemo(() => {
     const counts = new Map<string, number>()
@@ -120,13 +127,13 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
     return {
       occasion: planned,
       desiredStyle: begin.mode === 'style' && begin.aesthetic ? begin.aesthetic : undefined,
-      ...(manual === undefined ? weatherContext(forecast.day) : { temperatureCelsius: manual }),
-      season: seasonOfDate(new Date()),
+      ...(manual === undefined ? weatherContext(weather) : { temperatureCelsius: manual }),
+      season: seasonOfDate(dressDay.target),
       includeGarmentIds: startGarment ? [startGarment.id] : []
     }
-  }, [planned, begin, manualTemperature, forecast.day, startGarment])
+  }, [planned, begin, manualTemperature, weather, dressDay.target, startGarment])
 
-  const options = useMemo<OutfitGenerationOptions>(() => ({ preferences: data.preferences, feedback: data.feedback, wear: data.wear, seed: localDay() }), [data.preferences, data.feedback, data.wear])
+  const options = useMemo<OutfitGenerationOptions>(() => ({ preferences: data.preferences, feedback: data.feedback, wear: data.wear, seed: dressDay.targetDay }), [data.preferences, data.feedback, data.wear, dressDay.targetDay])
   // The outfits already in «Mis outfits» are not proposed as new ideas, unless nothing else can be made.
   const savedKeys = useMemo(() => new Set(data.outfits.filter((outfit) => outfit.favorite || outfit.kind === 'manual').map((outfit) => [...outfit.garmentIds].sort().join('|'))), [data.outfits])
   const ideas = useMemo(() => {
@@ -190,7 +197,7 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
   const reached: Record<Step, boolean> = { start: true, ideas: begin.mode !== 'empty' && !editing, adjust: Boolean(studioStart) }
   const summary = begin.mode === 'style'
     ? [begin.occasion, begin.aesthetic].filter(Boolean).join(' · ')
-    : begin.mode === 'garment' ? `Con ${startGarment ? garmentLabel(startGarment) : 'tu prenda'}` : 'Elegidas por Molt para hoy'
+    : begin.mode === 'garment' ? `Con ${startGarment ? garmentLabel(startGarment) : 'tu prenda'}` : `Elegidas por Molt para ${forWhen}`
   const shownIdea = Math.min(ideaIndex, Math.max(allIdeas.length - 1, 0))
   function ideaCard(index: number) {
     const look = allIdeas[index]!
@@ -245,7 +252,7 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
             <button type="button" className="wizard-option wizard-option-main" onClick={() => go({ mode: 'surprise' })}>
               <HugeiconsIcon icon={SparklesIcon} size={22} />
               <strong>Sorpréndeme</strong>
-              <span>Molt te propone outfits para hoy, con el tiempo y lo que llevas últimamente.</span>
+              <span>Molt te propone outfits para {forWhen}, con el tiempo y lo que llevas últimamente.</span>
             </button>
             <button type="button" className="wizard-option" onClick={() => openSub('style')}>
               <HugeiconsIcon icon={PaintBrush01Icon} size={22} />
@@ -330,7 +337,16 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
         <section className="wizard-ideas" aria-labelledby="wizard-ideas-title">
           <div className="wizard-ideas-head">
             <div>
-              <h2 id="wizard-ideas-title" className="wizard-title">Ideas para ti</h2>
+              <div className="wizard-ideas-day">
+                <h2 id="wizard-ideas-title" className="wizard-title">Ideas para ti</h2>
+                {dressDay.choosable && (
+                  <span className="weather-days" role="group" aria-label="Día">
+                    {(['Hoy', 'Mañana'] as const).map((label, index) => (
+                      <button key={label} type="button" aria-pressed={dressDay.offset === index} onClick={() => dressDay.choose(index as 0 | 1)}>{label}</button>
+                    ))}
+                  </span>
+                )}
+              </div>
               <p className="wizard-summary">{summary}. Elige una para ajustarla y guardarla.</p>
             </div>
             <button type="button" className="trip-back" onClick={() => { setStep('start'); toTop() }}><HugeiconsIcon icon={ArrowLeft01Icon} size={16} />{backFromIdeas}</button>
@@ -369,6 +385,8 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
           initialOccasion={editing ? (OCCASIONS.find((item) => item === editing.occasion) ?? 'Diario') : planned}
           desiredStyle={begin.mode === 'style' ? begin.aesthetic : ''}
           manualTemperature={manualTemperature}
+          forecast={forecast}
+          dressDay={dressDay}
           onChanged={onChanged}
           onAvailabilityChange={onAvailabilityChange}
           onShowSaved={onShowSaved}

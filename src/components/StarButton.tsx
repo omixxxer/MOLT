@@ -22,7 +22,7 @@ const StarBorder = StarBorderComponent as unknown as (props: ButtonHTMLAttribute
 }) => ReactNode
 
 /**
- * The main button of a screen (one per page: «Me lo pongo hoy», «Añadir prendas», «Crear outfit», «Nuevo viaje»): the
+ * The main button of a screen (one per page: «Me lo pongo», «Añadir prendas», «Crear outfit», «Nuevo viaje»): the
  * dark button with a light running round its edge, a lap more under the pointer and a pulse on click. The light is
  * drawn on a canvas only while the button is on screen, and stands still with «reducir movimiento».
  */

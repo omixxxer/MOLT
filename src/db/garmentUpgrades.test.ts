@@ -65,7 +65,7 @@ describe('database version 9', () => {
 
     const database = new WardrobeDatabase(NAME)
     await database.open()
-    expect(database.verno).toBe(10)
+    expect(database.verno).toBe(11)
     expect(await database.garments.get('reloj')).toMatchObject({ category: 'Joyería', role: 'Joya', code: 'REL-001' })
     expect(await database.garments.get('short')).toMatchObject({ subcategory: 'Pantalón corto', code: 'VAQ-001' })
     expect(await database.garments.get('largo')).toMatchObject({ subcategory: 'Vaqueros' })
@@ -93,7 +93,7 @@ describe('database version 10', () => {
 
     const database = new WardrobeDatabase(NAME)
     await database.open()
-    expect(database.verno).toBe(10)
+    expect(database.verno).toBe(11)
     expect(await database.garments.get('sudadera')).toMatchObject({ name: 'Sudadera blanca · Pull&Bear' })
     expect(await database.garments.get('botas')).toMatchObject({ name: 'Botas negras y grises' })
     expect(await database.garments.get('mia')).toMatchObject({ name: 'Mi camiseta de la suerte' })

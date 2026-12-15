@@ -32,6 +32,8 @@ interface WeatherBarProps {
   forecast: DayForecast
   /** With today and tomorrow to choose from. */
   showDays?: boolean
+  /** The day chosen elsewhere (Outfits follows the hour, like Inicio): the buttons choose it instead of the forecast's. */
+  chosenDay?: { offset: 0 | 1; choose: (offset: 0 | 1) => void }
   /** A temperature set by hand wins over the forecast. */
   manualTemperature?: string
   /** The day, when it is not today and there is no choosing it here: «Mañana en Castellón». */
@@ -39,8 +41,10 @@ interface WeatherBarProps {
 }
 
 /** The weather being dressed for, and where to change the city. */
-export default function WeatherBar({ forecast, showDays, manualTemperature, dayLabel }: WeatherBarProps) {
-  const { place, setPlace, offset, setOffset, day, loading, stale, error } = forecast
+export default function WeatherBar({ forecast, showDays, chosenDay, manualTemperature, dayLabel }: WeatherBarProps) {
+  const { place, setPlace, day, loading, stale, error } = forecast
+  const offset = chosenDay?.offset ?? forecast.offset
+  const setOffset = chosenDay?.choose ?? forecast.setOffset
   const [editing, setEditing] = useState(false)
   const [query, setQuery] = useState(place ? placeLabel(place) : '')
 
