@@ -5,7 +5,7 @@ import { blobBytes, createZip, crc32, readZip } from '../ml/zip'
 import type { GarmentWithPhotos, Outfit } from '../types/domain'
 import { database } from './database'
 import { garmentRepository } from './garmentRepository'
-import { createWardrobeBackup, importWardrobeBackup, readWardrobeBackup } from './wardrobeBackup'
+import { clearWardrobe, createWardrobeBackup, importWardrobeBackup, readWardrobeBackup } from './wardrobeBackup'
 
 const makeGarment = (id: string, extras: Partial<GarmentWithPhotos> = {}): GarmentWithPhotos => ({
   id,
@@ -44,6 +44,20 @@ async function clearAll() {
 afterEach(clearAll)
 
 describe('wardrobe backup', () => {
+  it('erases the whole wardrobe: garments with their photos, outfits and preferences', async () => {
+    await garmentRepository.create(makeGarment('a'))
+    await database.outfits.add(outfit('o', ['a']))
+    await database.preferences.put({ id: 'current', preferredColors: ['Negro'], preferredStyles: [], feedbackWeights: {}, updatedAt: '2026-01-01T00:00:00.000Z' })
+
+    await clearWardrobe()
+
+    expect(await database.garments.count()).toBe(0)
+    expect(await database.garmentPhotos.count()).toBe(0)
+    expect(await database.garmentThumbnails.count()).toBe(0)
+    expect(await database.outfits.count()).toBe(0)
+    expect(await database.preferences.count()).toBe(0)
+  })
+
   it('restores garments with every photo, outfits, preferences and code counters', async () => {
     await garmentRepository.create(makeGarment('a', {
       additionalImages: [new Blob(['espalda'], { type: 'image/png' })],

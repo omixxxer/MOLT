@@ -3,6 +3,7 @@
 
 const LAST_BACKUP_KEY = 'molt-last-backup'
 const SNOOZE_KEY = 'molt-backup-snooze'
+const REMINDER_OFF_KEY = 'molt-backup-reminder-off'
 const DAY = 86_400_000
 
 /** Below this, losing the wardrobe costs little and the reminder would only get in the way. */
@@ -50,6 +51,17 @@ function write(key: string, value: string) {
 }
 
 export const lastFileBackup = () => read(LAST_BACKUP_KEY)
+/** Whether the copy reminder is shown (Ajustes → Copias de seguridad); on unless turned off. */
+export const backupReminderOn = () => read(REMINDER_OFF_KEY) !== '1'
+export function setBackupReminderOn(on: boolean) {
+  if (on) {
+    try {
+      localStorage.removeItem(REMINDER_OFF_KEY)
+    } catch {
+      // Nothing to undo without localStorage.
+    }
+  } else write(REMINDER_OFF_KEY, '1')
+}
 export const backupReminderSnoozedUntil = () => read(SNOOZE_KEY)
 export const recordFileBackup = (now = new Date()) => write(LAST_BACKUP_KEY, now.toISOString())
 export const snoozeBackupReminder = (now = new Date()) => write(SNOOZE_KEY, new Date(now.getTime() + REMINDER_SNOOZE).toISOString())

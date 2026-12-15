@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { isStorageFull, requestPersistentStorage, shouldRemindBackup } from './storageHealth'
+import { backupReminderOn, isStorageFull, requestPersistentStorage, setBackupReminderOn, shouldRemindBackup } from './storageHealth'
 
 const now = new Date('2026-11-09T12:00:00Z')
 const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString()
@@ -59,5 +59,17 @@ describe('requestPersistentStorage', () => {
     await expect(requestPersistentStorage()).resolves.toBe(false)
     mockStorage({ persisted: async () => { throw new Error('no') }, persist: async () => true })
     await expect(requestPersistentStorage()).resolves.toBe(false)
+  })
+})
+
+describe('the copy reminder switch', () => {
+  afterEach(() => localStorage.clear())
+
+  it('is on until turned off, and stays as it was left', () => {
+    expect(backupReminderOn()).toBe(true)
+    setBackupReminderOn(false)
+    expect(backupReminderOn()).toBe(false)
+    setBackupReminderOn(true)
+    expect(backupReminderOn()).toBe(true)
   })
 })

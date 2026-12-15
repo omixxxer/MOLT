@@ -70,7 +70,7 @@ afterEach(async () => {
 })
 
 describe('wardrobe flow', () => {
-  it('imports a backup, letting the user merge it with the current wardrobe', async () => {
+  it('imports a backup from Ajustes → Copias de seguridad, letting the user merge it with the current wardrobe', async () => {
     await database.garments.add({
       id: 'local', name: 'Camisa', category: 'Parte superior', subcategory: 'Camisa', colors: [], seasons: [], styles: [],
       dressLevels: [], role: 'Top', width: 10, height: 10,
@@ -85,7 +85,10 @@ describe('wardrobe flow', () => {
     await renderInWardrobe()
     await screen.findByRole('button', { name: 'Camisa' })
 
-    await user.click(screen.getByText('Datos'))
+    // Armario keeps no «Datos» menu: copies are in Ajustes.
+    expect(screen.queryByText('Datos')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Ajustes' }))
+    await user.click(await screen.findByRole('button', { name: /^Copias de seguridad/ }))
     expect(screen.getByRole('button', { name: /exportar copia del armario/i })).toBeEnabled()
     await user.upload(screen.getByLabelText('Seleccionar copia del armario'), new File(['zip'], 'molt-armario.zip', { type: 'application/zip' }))
     expect(await screen.findByText(/copia del 30 de octubre de 2026/)).toBeInTheDocument()
@@ -96,7 +99,7 @@ describe('wardrobe flow', () => {
     expect(screen.queryByRole('button', { name: 'Combinar con mi armario' })).not.toBeInTheDocument()
   })
 
-  it('opens every setting from the button at the top right: style, city, and copies with help', async () => {
+  it('opens every setting from the button at the top right: an index whose rows open their own page', async () => {
     vi.mocked(readWardrobeBackup).mockResolvedValue({
       exportedAt: '2026-10-30T12:00:00.000Z', garments: [], outfits: [], preferences: [], outfitFeedback: [], trendPacks: [],
       garmentCodeCounters: []
@@ -108,15 +111,30 @@ describe('wardrobe flow', () => {
     expect(screen.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('aria-current', 'page')
     expect(window.location.hash).toBe('#ajustes')
 
-    // Saved at once, where Outfits reads it.
+    expect(screen.getByRole('button', { name: 'Estilo y colores: Sin preferencias' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Acerca de Molt: Versión / })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Privacidad' })).toHaveAttribute('href', '/privacidad.html')
+    expect(screen.getByRole('button', { name: /Ver un recorrido/ })).toBeInTheDocument()
+
+    // Saved at once, where Outfits reads it; the index says what was chosen.
+    await user.click(screen.getByRole('button', { name: 'Estilo y colores: Sin preferencias' }))
+    expect(screen.getByRole('heading', { level: 1, name: /Estilo y colores/ })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Negro' }))
     await waitFor(async () => expect((await database.preferences.get('current'))?.preferredColors).toEqual(['Negro']))
     await user.click(screen.getByRole('button', { name: 'Restablecer' }))
     await waitFor(async () => expect((await database.preferences.get('current'))?.preferredColors).toEqual([]))
+    await user.click(screen.getByRole('button', { name: 'Negro' }))
+    await user.click(screen.getByRole('button', { name: 'Ajustes' }))
+    expect(await screen.findByRole('button', { name: 'Estilo y colores: 1 color' })).toBeInTheDocument()
 
+    await user.click(screen.getByRole('button', { name: /^Ciudad del tiempo/ }))
     expect(screen.getByRole('region', { name: 'Tu ciudad' })).toBeInTheDocument()
-    // Armario's «Datos» as a list, working the same.
-    expect(screen.getByRole('button', { name: /Ver un recorrido/ })).toBeInTheDocument()
+    // Back (the phone's, or the browser's) returns to the index.
+    window.history.back()
+    expect(await screen.findByRole('button', { name: /^Copias de seguridad/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^Copias de seguridad/ }))
+    expect(screen.getByRole('region', { name: 'Estado de las copias' })).toHaveTextContent('Última copia en archivoNinguna')
     await user.upload(screen.getByLabelText('Seleccionar copia del armario'), new File(['zip'], 'molt-armario.zip', { type: 'application/zip' }))
     expect(await screen.findByText(/copia del 30 de octubre de 2026/)).toBeInTheDocument()
     await database.preferences.clear()

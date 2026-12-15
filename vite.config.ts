@@ -1,6 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { readFileSync } from 'node:fs'
+
+const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 
 // Cross-origin isolation lets ONNX Runtime use several threads (SharedArrayBuffer): without it every model runs
 // on one core. Everything the app loads is its own; Google sign-in reports back through a same-origin channel, so
@@ -11,6 +14,8 @@ const isolation = {
 }
 
 export default defineConfig({
+  // Shown in Ajustes → Acerca de Molt.
+  define: { __APP_VERSION__: JSON.stringify(version), __BUILD_DATE__: JSON.stringify(new Date().toISOString()) },
   server: { headers: isolation },
   preview: { headers: isolation },
   // Pre-bundled, ONNX Runtime's thread workers never start in the dev server; served as published, they do.

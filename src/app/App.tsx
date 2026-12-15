@@ -389,14 +389,13 @@ function App() {
           {page === 'wardrobe' && (
             <section aria-labelledby="wardrobe-title" onKeyDown={(event) => { if (event.key === 'Escape' && chosen) setChosen(undefined) }}>
               <WardrobeData garments={garments} onImported={afterImport} drive={drive}>
-                {({ menu, notices, chooseBackup }) => <>
-              <div className="page-heading">
+                {({ notices, chooseBackup }) => <>
+              <div className="page-heading wardrobe-heading">
                 <div>
                                     <h1 id="wardrobe-title">Armario<span>.</span></h1>
                   {garments.length > 0 && <p className="page-intro"><span className="wardrobe-count"><Counter value={garments.length} locale="es" fontSize="1em" fade={0.15} intro={false} /> {garments.length === 1 ? 'prenda' : 'prendas'}</span> en tu colección</p>}
                 </div>
                 <div className="page-actions">
-                  {menu}
                   {/* With nothing yet, the empty wardrobe below offers both ways to add, as the main action. */}
                   {(loading || garments.length > 0) && <StarButton onClick={() => setPage(lastAddPage())}>＋ Añadir prendas</StarButton>}
                 </div>

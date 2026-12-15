@@ -184,6 +184,13 @@ const tables = () => [
   database.plannedOutfits
 ]
 
+/** «Borrar todo el armario»: every table a copy holds is emptied at once (Google Drive is not touched). */
+export async function clearWardrobe(): Promise<void> {
+  await database.transaction('rw', tables(), async () => {
+    await Promise.all(tables().map((table) => table.clear()))
+  })
+}
+
 /**
  * replace: the wardrobe becomes exactly the backup. merge: garments, outfits and feedback missing here are added;
  * a garment present in both keeps the newer version (updatedAt) and its code here; local preferences stay.
