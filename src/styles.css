@@ -1984,3 +1984,9 @@ html:has(.selection-bar) { scroll-padding-bottom: calc(150px + env(safe-area-ins
 .wizard-deck .look-card { width: min(100%, max(240px, calc((100dvh - 380px) * .7))); }
 .wizard-deck .wizard-idea { padding: 8px; border-radius: 18px; box-shadow: 0 10px 30px rgba(45, 40, 56, .1); }
 .wizard-deck .wizard-idea-text strong { font-size: 19px; }
+
+/* The text the OCR read on the label, folded: to see why a size or a brand came out. */
+.label-slot-text { margin-top: 8px; font-size: 12px; }
+.label-slot-text summary { cursor: pointer; opacity: .75; }
+.label-slot-text ul { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px; }
+.label-slot-text li { padding: 2px 6px; border-radius: 6px; background: rgb(0 0 0 / .05); font-family: ui-monospace, monospace; word-break: break-word; }

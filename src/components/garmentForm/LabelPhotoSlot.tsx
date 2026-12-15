@@ -17,6 +17,8 @@ interface LabelPhotoSlotProps {
   /** The label has been read (even if nothing was recognised). */
   read: boolean
   findings: LabelFinding[]
+  /** Every line read on the label, to see why a size or brand came out (or did not). */
+  lines?: string[]
   error: string
   disabled: boolean
   /** Photos chosen in the gallery or taken with the camera, still to be checked. */
@@ -33,7 +35,7 @@ const ACCEPT = '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp'
  * The care label's own photos (both sides, or a second label): only read for brand, size and composition, never
  * classified. The gallery is the usual way to add them, so it gets the large button; the camera, the small one.
  */
-export default function LabelPhotoSlot({ photos, max, reading, read, findings, error, disabled, onSelect, onRead, onEdit, onRemove }: LabelPhotoSlotProps) {
+export default function LabelPhotoSlot({ photos, max, reading, read, findings, lines = [], error, disabled, onSelect, onRead, onEdit, onRemove }: LabelPhotoSlotProps) {
   const [editing, setEditing] = useState<number>()
   const room = photos.length < max
   const choose = (files: FileList | null) => onSelect([...(files ?? [])])
@@ -93,6 +95,12 @@ export default function LabelPhotoSlot({ photos, max, reading, read, findings, e
             )}
             {!reading && read && !findings.length && !error && (
               <p className="analysis-progress">No se ha reconocido marca, talla ni composición.</p>
+            )}
+            {!reading && read && lines.length > 0 && (
+              <details className="label-slot-text">
+                <summary>Texto leído en la etiqueta</summary>
+                <ul>{lines.map((line, index) => <li key={index}>{line}</li>)}</ul>
+              </details>
             )}
             {error && <p className="form-error" role="alert">{error}</p>}
             {!read && !reading && (

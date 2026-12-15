@@ -30,6 +30,18 @@ describe('brand matching', () => {
     expect(findBrand([line('MIND THE GAP')])).toBeUndefined()
   })
 
+  // Lines read by the OCR on real neck labels.
+  it('finds the brands of real neck labels, short names only alone', () => {
+    expect(findBrand([line('TOMMY'), line('REGULAR FIT'), line('JEANS'), line('M')])).toMatchObject({ brand: 'Tommy Hilfiger' })
+    expect(findBrand([line('TOMMY BROWN')])).toBeUndefined()
+    expect(findBrand([line('M/M'), line('MADE TO ENDURE'), line('ELEMENT')])).toMatchObject({ brand: 'Element' })
+    expect(findBrand([line('AN ELEMENT OF STYLE')])).toBeUndefined()
+    expect(findBrand([line('G-STAR RAW'), line('RAW')])).toMatchObject({ brand: 'G-Star Raw' })
+    expect(findBrand([line('DOCKERS')])).toMatchObject({ brand: 'Dockers' })
+    expect(findBrand([line('LEFTIES')])).toMatchObject({ brand: 'Lefties' })
+    expect(findBrand([line("WOMEN'SECRET")])).toMatchObject({ brand: "Women'secret" })
+  })
+
   it('weighs the reader confidence and keeps the best line', () => {
     expect(findBrand([line('NIKE', 0.3)])).toBeUndefined()
     expect(findBrand([line('PUMA', 0.7), line('REEBOK', 0.99), line('size 42')])).toMatchObject({ brand: 'Reebok', text: 'REEBOK' })

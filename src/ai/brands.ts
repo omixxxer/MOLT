@@ -2,11 +2,13 @@ import type { TextLine } from './textReader'
 
 /**
  * Brands searched for in the text read from a photo. `aliases` are other spellings found on garments; `whole`
- * marks names that are also common words or very short, which only count when they are the whole line.
+ * marks names that are also common words or very short, which only count when they are the whole line;
+ * wholeAliases are such spellings of a brand whose own name is safe ("Tommy" alone on a neck label).
  */
 interface Brand {
   name: string
   aliases?: string[]
+  wholeAliases?: string[]
   whole?: boolean
 }
 
@@ -41,7 +43,7 @@ export const BRANDS: Brand[] = [
   { name: 'Lotto', whole: true },
   { name: 'Champion' },
   { name: 'Lacoste' },
-  { name: 'Tommy Hilfiger', aliases: ['Tommy Jeans', 'Hilfiger'] },
+  { name: 'Tommy Hilfiger', aliases: ['Tommy Jeans', 'Hilfiger'], wholeAliases: ['Tommy'] },
   { name: 'Calvin Klein', aliases: ['CK Jeans'] },
   { name: "Levi's", aliases: ['Levis', 'Levi Strauss'] },
   { name: 'Wrangler' },
@@ -105,7 +107,103 @@ export const BRANDS: Brand[] = [
   { name: 'Balenciaga' },
   { name: 'Moncler' },
   { name: 'Stone Island' },
-  { name: 'Golden Goose' }
+  { name: 'Golden Goose' },
+  // Inditex, Tendam and other Spanish chains and brands.
+  { name: 'Lefties' },
+  { name: 'Sfera', whole: true },
+  { name: "Women'secret", aliases: ['Womensecret', 'Women secret'] },
+  { name: 'Pedro del Hierro' },
+  { name: 'Fifty', aliases: ['Fifty Outlet'], whole: true },
+  { name: 'Hackett', aliases: ['Hackett London'] },
+  { name: 'Bimba y Lola', aliases: ['Bimba & Lola'] },
+  { name: 'Purificación García' },
+  { name: 'Adolfo Domínguez' },
+  { name: 'Tiffosi' },
+  { name: 'Silbon' },
+  { name: 'Ecoalf' },
+  { name: 'Hoff', whole: true },
+  { name: 'Ternua' },
+  { name: 'Trangoworld', aliases: ['Trango World'] },
+  { name: 'Panama Jack' },
+  { name: 'Callaghan' },
+  { name: 'Mustang', whole: true },
+  { name: 'Lottusse' },
+  { name: 'Castañer' },
+  { name: 'Brownie', whole: true },
+  // Fast fashion and high street.
+  { name: 'Jack & Jones', aliases: ['Jack and Jones', 'Jack&Jones'] },
+  { name: 'Only', whole: true },
+  { name: 'Vero Moda' },
+  { name: 'Selected Homme', aliases: ['Selected Femme'] },
+  { name: 'Pepe Jeans', aliases: ['Pepe Jeans London'] },
+  { name: 'Salsa Jeans', wholeAliases: ['Salsa'] },
+  { name: 'G-Star Raw', aliases: ['G-Star', 'GStar Raw'] },
+  { name: 'Dockers', aliases: ['Dockers Alpha Khaki'] },
+  { name: 'Hollister', aliases: ['Hollister Co'] },
+  { name: 'Abercrombie & Fitch', aliases: ['Abercrombie'] },
+  { name: 'American Eagle' },
+  { name: 'Gant', whole: true },
+  { name: 'Fred Perry' },
+  { name: 'Ben Sherman' },
+  { name: 'Barbour' },
+  { name: 'Benetton', aliases: ['United Colors of Benetton'] },
+  { name: 'Sisley', whole: true },
+  { name: 'Esprit', whole: true },
+  { name: 'Scotch & Soda' },
+  { name: 'Ted Baker' },
+  { name: 'Paul Smith' },
+  { name: 'Reserved', whole: true },
+  { name: 'Sinsay' },
+  { name: 'Shein' },
+  { name: 'COS', whole: true },
+  { name: 'Arket', whole: true },
+  { name: 'Weekday', whole: true },
+  { name: 'Monki', whole: true },
+  { name: '& Other Stories', aliases: ['Other Stories'] },
+  { name: 'Urban Outfitters' },
+  { name: 'Asos', aliases: ['Asos Design'] },
+  // Skate, surf and street.
+  { name: 'Element', whole: true },
+  { name: 'Volcom' },
+  { name: 'DC Shoes' },
+  { name: 'Rip Curl' },
+  { name: "O'Neill", aliases: ['ONeill'] },
+  { name: 'Hurley', whole: true },
+  { name: 'Obey', whole: true },
+  { name: 'Stüssy', aliases: ['Stussy'] },
+  { name: 'Supreme', whole: true },
+  { name: 'Thrasher' },
+  { name: 'C.P. Company', aliases: ['CP Company', 'C P Company'] },
+  // Outdoor and sport.
+  { name: 'Helly Hansen' },
+  { name: 'Jack Wolfskin' },
+  { name: 'Mammut' },
+  { name: "Arc'teryx", aliases: ['Arcteryx'] },
+  { name: 'Fjällräven', aliases: ['Fjallraven'] },
+  { name: 'Berghaus' },
+  { name: 'Regatta', whole: true },
+  { name: 'Merrell' },
+  { name: 'Geox' },
+  { name: 'Ecco', whole: true },
+  { name: 'Kipsta' },
+  { name: 'Tribord' },
+  { name: 'Forclaz' },
+  // Premium and luxury.
+  { name: 'Kenzo' },
+  { name: 'Moschino' },
+  { name: 'Dolce & Gabbana', aliases: ['D&G', 'Dolce&Gabbana'] },
+  { name: 'Valentino' },
+  { name: 'Givenchy' },
+  { name: 'Off-White', aliases: ['Off White'] },
+  { name: 'Fendi' },
+  { name: 'Dior', aliases: ['Christian Dior'], whole: true },
+  { name: 'Chanel' },
+  { name: 'Saint Laurent', aliases: ['Yves Saint Laurent'] },
+  { name: 'Loewe' },
+  { name: 'Max Mara', aliases: ['MaxMara'] },
+  { name: "Marc O'Polo", aliases: ['Marc OPolo'] },
+  { name: 'Tom Tailor' },
+  { name: 's.Oliver', aliases: ['s Oliver'] }
 ]
 
 export interface BrandMatch {
@@ -140,11 +238,10 @@ function editDistance(left: string, right: string): number {
   return previous[right.length]!
 }
 
-const candidates = BRANDS.flatMap((brand) => [brand.name, ...(brand.aliases ?? [])].map((alias) => ({
-  brand: brand.name,
-  alias: normalizeText(alias),
-  whole: brand.whole ?? false
-})))
+const candidates = BRANDS.flatMap((brand) => [
+  ...[brand.name, ...(brand.aliases ?? [])].map((alias) => ({ brand: brand.name, alias: normalizeText(alias), whole: brand.whole ?? false })),
+  ...(brand.wholeAliases ?? []).map((alias) => ({ brand: brand.name, alias: normalizeText(alias), whole: true }))
+])
 
 /** How well one line of text names one alias: 1 exact, less for spaced-out letters or a single misread letter. */
 function aliasScore(line: string, alias: string, whole: boolean): number {
