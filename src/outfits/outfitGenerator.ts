@@ -292,8 +292,18 @@ function tooColdFor(garment: Garment, context: OutfitContext) {
 }
 
 /** The garment's seasons; for one saved without them, those its type suggests (a hoodie is not for summer). */
-function garmentSeasons(garment: Garment): Season[] {
+export function garmentSeasons(garment: Garment): Season[] {
   return garment.seasons.length ? garment.seasons : suggestUsage({ category: garment.category, subcategory: garment.subcategory }).seasons
+}
+
+/**
+ * The seasons an outfit is for: those every garment with known seasons fits (the rule the generator follows to
+ * propose it). None when its garments do not share one, as a coat with shorts.
+ */
+export function outfitSeasons(garments: Garment[]): Season[] {
+  const known = garments.map(garmentSeasons).filter((seasons) => seasons.length)
+  const all: Season[] = ['Primavera', 'Verano', 'Otoño', 'Invierno']
+  return all.filter((season) => known.every((seasons) => seasons.includes(season)))
 }
 
 // Colours

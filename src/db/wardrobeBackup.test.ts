@@ -38,7 +38,7 @@ async function text(blob: Blob | undefined) {
 
 async function clearAll() {
   await Promise.all([database.garments, database.garmentPhotos, database.garmentThumbnails, database.garmentCodeCounters, database.outfits, database.preferences,
-    database.outfitFeedback, database.trendPacks, database.plannedOutfits].map((table) => table.clear()))
+    database.outfitFeedback, database.trendPacks, database.plannedOutfits, database.outfitFolders].map((table) => table.clear()))
 }
 
 afterEach(clearAll)
@@ -116,6 +116,21 @@ describe('wardrobe backup', () => {
     await database.plannedOutfits.add(plan('local', '2030-01-01', 'o9'))
     await importWardrobeBackup(await readWardrobeBackup(archive), 'merge')
     expect((await database.plannedOutfits.orderBy('day').toArray()).map((entry) => entry.id)).toEqual(['local', 'p2'])
+  })
+
+  it('keeps the outfit folders; merging adds the ones missing here', async () => {
+    const folder = (id: string, name: string) => ({ id, name, createdAt: '2026-12-01T00:00:00.000Z' })
+    await database.outfitFolders.bulkAdd([folder('f1', 'Trabajo'), folder('f2', 'Bodas')])
+    const archive = await createWardrobeBackup()
+    await clearAll()
+
+    await importWardrobeBackup(await readWardrobeBackup(archive), 'replace')
+    expect((await database.outfitFolders.toArray()).map((entry) => entry.name).sort()).toEqual(['Bodas', 'Trabajo'])
+
+    await clearAll()
+    await database.outfitFolders.add(folder('f1', 'Oficina'))
+    await importWardrobeBackup(await readWardrobeBackup(archive), 'merge')
+    expect((await database.outfitFolders.toArray()).map((entry) => entry.name).sort()).toEqual(['Bodas', 'Oficina'])
   })
 
   it('rejects files that are not a backup or come from a newer app', async () => {

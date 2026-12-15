@@ -1726,6 +1726,35 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .saved-wear { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; margin-top: 2px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--ink); color: var(--white); font-size: var(--text-label); font-weight: 650; white-space: nowrap; transition: background-color .18s ease, transform .18s ease; }
 .saved-wear:hover:not(:disabled) { background: #3d3749; transform: translateY(-1px); }
 .saved-wear:disabled { cursor: default; background: var(--soft-surface); color: var(--ink); }
+/* «Mis outfits»: the outfit's folders, a quiet round button by «Me lo pongo»; filled once it is in one. */
+.saved-foot-actions { display: flex; align-items: flex-start; gap: 6px; }
+/* With the folder button beside it, «Me lo pongo» keeps only its icon on a narrow card, to leave room for the name;
+   on a phone's card both go in a row under the name. */
+.saved-card { container-type: inline-size; }
+@container (max-width: 300px) {
+  .saved-wear { width: 34px; padding: 0; justify-content: center; }
+  .saved-wear span { display: none; }
+}
+@container (max-width: 220px) {
+  .saved-foot { grid-template-columns: minmax(0, 1fr); }
+}
+.saved-folder-button { display: inline-grid; place-items: center; width: 34px; height: 34px; margin-top: 2px; border: 1px solid var(--mist); border-radius: 999px; background: var(--white); color: var(--ink); cursor: pointer; }
+.saved-folder-button:hover { background: var(--mist); }
+.saved-folder-button[data-inside] { border-color: var(--ink); background: var(--soft-surface); }
+.folder-panel-list { display: grid; gap: 2px; max-height: 220px; margin: 0 0 10px; padding: 0; overflow-y: auto; list-style: none; }
+.folder-panel-list label { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 4px; border-radius: 8px; cursor: pointer; }
+.folder-panel-list label:hover { background: var(--mist); }
+.folder-panel-list input { width: 18px; height: 18px; accent-color: var(--ink); }
+/* Folder chips, the open folder's own actions, and occasion and season under them, quieter. */
+.folder-name-form { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.folder-name-form input { min-height: 36px; width: 14em; max-width: 100%; padding: 0 12px; border: 1px solid var(--ink); border-radius: 18px; font: inherit; }
+.folder-add { border-style: dashed; }
+.folder-tools { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
+.folder-tools > button { padding: 4px 0; border: 0; background: none; color: var(--ink); font-size: var(--text-label); text-decoration: underline; text-underline-offset: 3px; opacity: .75; cursor: pointer; }
+.folder-tools > button:hover { opacity: 1; }
+.filter-row { margin-top: 10px; }
+.filter-row .choice-chip { min-height: 30px; padding: 0 11px; font-size: var(--text-label); background: transparent; }
+.filter-row .choice-chip.selected { background: var(--ink); }
 /* Labels over the collage: who made it and, when some garment has gone, how many. */
 .saved-tags { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 6; display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none; }
 .saved-tags .saved-origin { position: static; }
@@ -1760,7 +1789,7 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 @media (max-width: 720px), (pointer: coarse) {
   .wordmark, .demo-banner .button, .trip-back, .category-chips button, .choice-chip, .wizard-steps button, .saved-wear { min-height: 44px; }
   .category-chips button, .choice-chip, .trip-back { border-radius: 22px; }
-  .close-button, .icon-button, .saved-wear { min-width: 44px; min-height: 44px; }
+  .close-button, .icon-button, .saved-wear, .saved-folder-button { min-width: 44px; min-height: 44px; }
   /* Small on the card, but each still takes a 44 px touch: the area around it, which the gap keeps apart. */
   .saved-back-actions { gap: 12px; }
   .saved-back-actions .icon-button { width: 32px; height: 32px; min-width: 0; min-height: 0; }

@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { database } from '../db/database'
-import type { Garment } from '../types/domain'
+import type { Garment, Outfit } from '../types/domain'
 import OutfitGenerator from './OutfitGenerator'
 
 function makeGarment(id: string, role: Garment['role'], change: Partial<Garment> = {}): Garment {
@@ -78,7 +78,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await database.open()
-  await Promise.all([database.outfits.clear(), database.preferences.clear(), database.outfitFeedback.clear(), database.garmentThumbnails.clear(), database.plannedOutfits.clear()])
+  await Promise.all([database.outfits.clear(), database.preferences.clear(), database.outfitFeedback.clear(), database.garmentThumbnails.clear(), database.plannedOutfits.clear(), database.outfitFolders.clear()])
   localStorage.clear()
   vi.restoreAllMocks()
 })
@@ -423,6 +423,64 @@ describe('OutfitGenerator', () => {
     await user.click(await screen.findByRole('button', { name: 'Eliminar Reunión' }))
     await user.click(await screen.findByRole('button', { name: 'Eliminar outfit' }))
     await waitFor(async () => expect(await database.outfits.count()).toBe(0))
+  })
+
+  it('keeps the saved outfits in folders of the user, filtered by occasion and season; one only worn is not there', async () => {
+    const garments = [
+      makeGarment('camisa', 'Top'),
+      makeGarment('vaqueros', 'Bottom'),
+      makeGarment('polo', 'Top', { seasons: ['Verano'] }),
+      makeGarment('chinos', 'Bottom', { seasons: ['Primavera', 'Verano'] }),
+      makeGarment('zapatillas', 'Calzado')
+    ]
+    const outfit = (id: string, name: string, change: Partial<Outfit>): Outfit => ({ id, name, garmentIds: [], occasion: 'Diario', score: 0, createdAt: '2026-12-01T10:00:00.000Z', favorite: false, ...change })
+    await database.outfits.bulkAdd([
+      outfit('oficina', 'Oficina', { kind: 'manual', garmentIds: ['camisa', 'vaqueros'] }),
+      outfit('cena', 'Cena', { favorite: true, occasion: 'Arreglado', garmentIds: ['polo', 'chinos'] }),
+      outfit('puesto', 'Solo puesto', { garmentIds: ['camisa', 'chinos'], wornAt: '2026-12-10T08:00:00.000Z' })
+    ])
+    const { user } = setup(garments)
+    const cards = async () => (await screen.findAllByRole('button', { name: /: dar la vuelta para ver sus prendas$/ })).map((card) => card.getAttribute('aria-label')!.split(':')[0]).sort()
+    expect(await cards()).toEqual(['Cena', 'Oficina'])
+    expect(screen.queryByRole('group', { name: 'Qué outfits mostrar' })).not.toBeInTheDocument()
+
+    // Occasion and season: a second press lets go. Summer is in both, so only the others are offered.
+    const filters = screen.getByRole('group', { name: 'Filtrar por ocasión y temporada' })
+    expect(within(filters).queryByRole('button', { name: 'Verano' })).not.toBeInTheDocument()
+    await user.click(within(filters).getByRole('button', { name: 'Arreglado' }))
+    expect(await cards()).toEqual(['Cena'])
+    await user.click(within(filters).getByRole('button', { name: 'Arreglado' }))
+    await user.click(within(filters).getByRole('button', { name: 'Invierno' }))
+    expect(await cards()).toEqual(['Oficina'])
+    await user.click(within(filters).getByRole('button', { name: 'Invierno' }))
+
+    // A new folder opens, empty; an outfit goes in from its own folder button.
+    const folders = screen.getByRole('group', { name: 'Carpetas' })
+    await user.click(within(folders).getByRole('button', { name: '+ Carpeta' }))
+    await user.type(within(folders).getByRole('textbox', { name: 'Nombre de la carpeta' }), 'Trabajo{Enter}')
+    expect(await screen.findByText(/Esta carpeta está vacía/)).toBeInTheDocument()
+    expect(within(folders).getByRole('button', { name: /^Trabajo/ })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(folders).getByRole('button', { name: /^Todos/ }))
+    await user.click(screen.getByRole('button', { name: 'Carpetas de Oficina' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Carpetas de Oficina' })).getByRole('checkbox', { name: 'Trabajo' }))
+    const [trabajo] = await database.outfitFolders.toArray()
+    await waitFor(async () => expect((await database.outfits.get('oficina'))?.folderIds).toEqual([trabajo!.id]))
+    await user.keyboard('{Escape}')
+    await user.click(within(folders).getByRole('button', { name: /^Trabajo/ }))
+    expect(within(folders).getByRole('button', { name: /^Trabajo/ })).toHaveTextContent(/^Trabajo\s*1$/)
+    expect(await cards()).toEqual(['Oficina'])
+
+    // Renamed and deleted from the open folder; its outfits stay.
+    await user.click(screen.getByRole('button', { name: 'Renombrar «Trabajo»' }))
+    const rename = screen.getByRole('textbox', { name: 'Nuevo nombre de la carpeta' })
+    await user.clear(rename)
+    await user.type(rename, 'Oficina diaria{Enter}')
+    expect(await within(folders).findByRole('button', { name: /^Oficina diaria/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Borrar carpeta' }))
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Borrar carpeta' }))
+    await waitFor(async () => expect(await database.outfitFolders.count()).toBe(0))
+    expect((await database.outfits.get('oficina'))?.folderIds).toEqual([])
+    expect(await cards()).toEqual(['Cena', 'Oficina'])
   })
 
   it('changes a saved outfit in place, and «Crear outfit» then starts a new one', async () => {
