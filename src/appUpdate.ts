@@ -75,6 +75,19 @@ export async function registerApp(url = '/sw.js') {
   window.addEventListener('online', check)
 }
 
+/**
+ * «Buscar actualización» in Ajustes: asks the server now, without waiting the usual minute. 'found' while the new
+ * version downloads (the notice comes once it is ready), 'current' if there is none, 'unavailable' without a service
+ * worker (the development server, or a browser that has none).
+ */
+export async function checkForUpdate(): Promise<'found' | 'current' | 'unavailable'> {
+  if (!registration) return 'unavailable'
+  if (available) return 'found'
+  lastCheck = Date.now()
+  await registration.update()
+  return registration.installing || registration.waiting ? 'found' : 'current'
+}
+
 /** Loads the new version. Only from the notice: it reloads the page. */
 export function applyUpdate() {
   const waiting = registration?.waiting
