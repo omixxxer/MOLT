@@ -1,9 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { database } from '../db/database'
 import type { Garment, Outfit } from '../types/domain'
 import OutfitGenerator from './OutfitGenerator'
+import { HOLD_MS } from './pointerDrag'
 
 function makeGarment(id: string, role: Garment['role'], change: Partial<Garment> = {}): Garment {
   return {
@@ -425,7 +426,7 @@ describe('OutfitGenerator', () => {
     await waitFor(async () => expect(await database.outfits.count()).toBe(0))
   })
 
-  it('keeps the saved outfits in folders of the user, filtered by occasion and season; one only worn is not there', async () => {
+  it('shows the saved outfits in one row: all, folders of the user, occasion and season; one only worn is not there', async () => {
     const garments = [
       makeGarment('camisa', 'Top'),
       makeGarment('vaqueros', 'Bottom'),
@@ -442,40 +443,42 @@ describe('OutfitGenerator', () => {
     const { user } = setup(garments)
     const cards = async () => (await screen.findAllByRole('button', { name: /: dar la vuelta para ver sus prendas$/ })).map((card) => card.getAttribute('aria-label')!.split(':')[0]).sort()
     expect(await cards()).toEqual(['Cena', 'Oficina'])
-    expect(screen.queryByRole('group', { name: 'Qué outfits mostrar' })).not.toBeInTheDocument()
 
-    // Occasion and season: a second press lets go. Summer is in both, so only the others are offered.
-    const filters = screen.getByRole('group', { name: 'Filtrar por ocasión y temporada' })
-    expect(within(filters).queryByRole('button', { name: 'Verano' })).not.toBeInTheDocument()
-    await user.click(within(filters).getByRole('button', { name: 'Arreglado' }))
+    // One row: occasion and season are one choice more, like a folder. Summer is in both, so it is not offered.
+    const row = screen.getByRole('group', { name: 'Mostrar' })
+    expect(within(row).getByRole('button', { name: /^Todos/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(row).queryByRole('button', { name: 'Verano' })).not.toBeInTheDocument()
+    await user.click(within(row).getByRole('button', { name: 'Arreglado' }))
     expect(await cards()).toEqual(['Cena'])
-    await user.click(within(filters).getByRole('button', { name: 'Arreglado' }))
-    await user.click(within(filters).getByRole('button', { name: 'Invierno' }))
+    await user.click(within(row).getByRole('button', { name: 'Invierno' }))
+    expect(within(row).getByRole('button', { name: 'Arreglado' })).toHaveAttribute('aria-pressed', 'false')
     expect(await cards()).toEqual(['Oficina'])
-    await user.click(within(filters).getByRole('button', { name: 'Invierno' }))
+    await user.click(within(row).getByRole('button', { name: /^Todos/ }))
 
-    // A new folder opens, empty; an outfit goes in from its own folder button.
-    const folders = screen.getByRole('group', { name: 'Carpetas' })
-    await user.click(within(folders).getByRole('button', { name: '+ Carpeta' }))
-    await user.type(within(folders).getByRole('textbox', { name: 'Nombre de la carpeta' }), 'Trabajo{Enter}')
+    // A new folder (the folder-with-plus button) opens, empty; an outfit goes in from the back of its card.
+    await user.click(screen.getByRole('button', { name: 'Nueva carpeta' }))
+    await user.type(screen.getByRole('textbox', { name: 'Nombre de la carpeta' }), 'Trabajo{Enter}')
     expect(await screen.findByText(/Esta carpeta está vacía/)).toBeInTheDocument()
-    expect(within(folders).getByRole('button', { name: /^Trabajo/ })).toHaveAttribute('aria-pressed', 'true')
-    await user.click(within(folders).getByRole('button', { name: /^Todos/ }))
-    await user.click(screen.getByRole('button', { name: 'Carpetas de Oficina' }))
+    expect(within(row).getByRole('button', { name: /^Trabajo/ })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(row).getByRole('button', { name: /^Todos/ }))
+    await user.click(screen.getByRole('button', { name: 'Oficina: dar la vuelta para ver sus prendas' }))
+    await user.click(await screen.findByRole('button', { name: 'Carpetas de Oficina' }))
     await user.click(within(screen.getByRole('dialog', { name: 'Carpetas de Oficina' })).getByRole('checkbox', { name: 'Trabajo' }))
     const [trabajo] = await database.outfitFolders.toArray()
     await waitFor(async () => expect((await database.outfits.get('oficina'))?.folderIds).toEqual([trabajo!.id]))
-    await user.keyboard('{Escape}')
-    await user.click(within(folders).getByRole('button', { name: /^Trabajo/ }))
-    expect(within(folders).getByRole('button', { name: /^Trabajo/ })).toHaveTextContent(/^Trabajo\s*1$/)
+    await user.click(within(screen.getByRole('dialog', { name: 'Carpetas de Oficina' })).getByRole('button', { name: 'Hecho' }))
+    await user.click(within(row).getByRole('button', { name: /^Trabajo/ }))
+    expect(within(row).getByRole('button', { name: /^Trabajo/ })).toHaveTextContent(/^Trabajo\s*1$/)
     expect(await cards()).toEqual(['Oficina'])
 
-    // Renamed and deleted from the open folder; its outfits stay.
-    await user.click(screen.getByRole('button', { name: 'Renombrar «Trabajo»' }))
+    // The open folder's «⋯»: renamed, then deleted; its outfits stay.
+    await user.click(screen.getByRole('button', { name: 'Opciones de Trabajo' }))
+    await user.click(screen.getByRole('button', { name: 'Renombrar' }))
     const rename = screen.getByRole('textbox', { name: 'Nuevo nombre de la carpeta' })
     await user.clear(rename)
     await user.type(rename, 'Oficina diaria{Enter}')
-    expect(await within(folders).findByRole('button', { name: /^Oficina diaria/ })).toBeInTheDocument()
+    expect(await within(row).findByRole('button', { name: /^Oficina diaria/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Opciones de Oficina diaria' }))
     await user.click(screen.getByRole('button', { name: 'Borrar carpeta' }))
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Borrar carpeta' }))
     await waitFor(async () => expect(await database.outfitFolders.count()).toBe(0))
@@ -483,6 +486,83 @@ describe('OutfitGenerator', () => {
     expect(await cards()).toEqual(['Cena', 'Oficina'])
   })
 
+  it('files an outfit held and dragged onto a folder, and moves it from one folder to another', async () => {
+    const garments = [makeGarment('camisa', 'Top'), makeGarment('vaqueros', 'Bottom'), makeGarment('zapatillas', 'Calzado')]
+    await database.outfitFolders.bulkAdd([
+      { id: 'trabajo', name: 'Trabajo', createdAt: '2026-12-01T10:00:00.000Z' },
+      { id: 'bodas', name: 'Bodas', createdAt: '2026-12-02T10:00:00.000Z' }
+    ])
+    await database.outfits.add({ id: 'oficina', name: 'Oficina', kind: 'manual', garmentIds: ['camisa', 'vaqueros'], occasion: 'Diario', score: 0, createdAt: '2026-12-01T10:00:00.000Z', favorite: false })
+    setup(garments)
+    const row = await screen.findByRole('group', { name: 'Mostrar' })
+    const card = (await screen.findByRole('button', { name: 'Oficina: dar la vuelta para ver sus prendas' })).closest('.saved-drag')!
+    const under = vi.fn<(x: number, y: number) => Element | null>()
+    const original = document.elementFromPoint
+    document.elementFromPoint = under
+    // jsdom has no PointerEvent: a mouse event with the pointer's id and kind stands in.
+    const hadPointerEvent = 'PointerEvent' in window
+    class TestPointerEvent extends MouseEvent {
+      pointerId: number
+      pointerType: string
+      constructor(type: string, init: PointerEventInit = {}) {
+        super(type, init)
+        this.pointerId = init.pointerId ?? 0
+        this.pointerType = init.pointerType ?? 'mouse'
+      }
+    }
+    if (!hadPointerEvent) Object.assign(window, { PointerEvent: TestPointerEvent })
+    try {
+      /** Holds the card still, then drags it onto the element and lets go. */
+      const dragOnto = async (target: Element) => {
+        under.mockReturnValue(card)
+        fireEvent.pointerDown(card, { button: 0, pointerId: 1, pointerType: 'mouse', clientX: 10, clientY: 10 })
+        await new Promise((resolve) => setTimeout(resolve, HOLD_MS + 50))
+        under.mockReturnValue(target)
+        fireEvent.pointerMove(window, { pointerId: 1, clientX: 200, clientY: 20 })
+        fireEvent.pointerUp(window, { pointerId: 1, clientX: 200, clientY: 20 })
+      }
+      await dragOnto(within(row).getByRole('button', { name: /^Trabajo/ }))
+      await waitFor(async () => expect((await database.outfits.get('oficina'))?.folderIds).toEqual(['trabajo']))
+      expect(await screen.findByText('«Oficina» está en Trabajo.')).toBeInTheDocument()
+
+      // From the open folder, onto another: it moves.
+      fireEvent.click(within(row).getByRole('button', { name: /^Trabajo/ }))
+      const inFolder = (await screen.findByRole('button', { name: 'Oficina: dar la vuelta para ver sus prendas' })).closest('.saved-drag')!
+      under.mockReturnValue(inFolder)
+      fireEvent.pointerDown(inFolder, { button: 0, pointerId: 2, pointerType: 'mouse', clientX: 10, clientY: 10 })
+      await new Promise((resolve) => setTimeout(resolve, HOLD_MS + 50))
+      // The folders come up from the bottom while dragging.
+      const tray = document.querySelector('.folder-tray')!
+      expect(tray).toHaveTextContent('Sacar de Trabajo')
+      under.mockReturnValue(tray.querySelector('[data-drop-folder="bodas"]'))
+      fireEvent.pointerMove(window, { pointerId: 2, clientX: 200, clientY: 400 })
+      expect(document.querySelector('.card-drag-ghost')).toHaveTextContent('Soltar: se mueve a Bodas')
+      fireEvent.pointerUp(window, { pointerId: 2, clientX: 200, clientY: 400 })
+      await waitFor(async () => expect((await database.outfits.get('oficina'))?.folderIds).toEqual(['bodas']))
+      expect(document.querySelector('.folder-tray')).toBeNull()
+    } finally {
+      document.elementFromPoint = original
+      if (!hadPointerEvent) Reflect.deleteProperty(window, 'PointerEvent')
+    }
+  })
+
+  it('saves an outfit from the studio into a folder made in the same dialog', async () => {
+    await database.outfitFolders.add({ id: 'trabajo', name: 'Trabajo', createdAt: '2026-12-01T10:00:00.000Z' })
+    const { user } = await studio()
+    await boardReady()
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    const dialog = screen.getByRole('dialog', { name: 'Guardar outfit' })
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Trabajo' }))
+    await user.type(within(dialog).getByRole('textbox', { name: 'Nombre de la nueva carpeta' }), 'Viajes{Enter}')
+    expect(await within(dialog).findByRole('checkbox', { name: 'Viajes' })).toBeChecked()
+    // Enter in the folder field makes the folder; it does not save the outfit yet.
+    expect(await database.outfits.count()).toBe(0)
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar en Mis outfits' }))
+    await screen.findByRole('button', { name: 'Guardado' })
+    const [saved] = await database.outfits.toArray()
+    const viajes = (await database.outfitFolders.toArray()).find((folder) => folder.name === 'Viajes')!
+    expect(saved!.folderIds?.slice().sort()).toEqual(['trabajo', viajes.id].sort())
+  })
   it('changes a saved outfit in place, and «Crear outfit» then starts a new one', async () => {
     const { user } = await studio()
     await boardReady()

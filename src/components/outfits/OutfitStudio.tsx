@@ -367,8 +367,8 @@ export default function OutfitStudio({ garments, data, start, initialOccasion, d
     }
   }
 
-  async function save(name: string) {
-    await keep({ favorite: true, ...(name ? { name } : {}) }, 'saved')
+  async function save(name: string, folderIds: string[]) {
+    await keep({ favorite: true, ...(name ? { name } : {}), folderIds }, 'saved')
     setSaving(false)
   }
 
@@ -613,6 +613,8 @@ export default function OutfitStudio({ garments, data, start, initialOccasion, d
           garments={board}
           context={{ ...context, occasion }}
           initialName={start?.name && start.garmentIds.slice().sort().join('|') === boardKey ? start.name : undefined}
+          folders={data.folders}
+          initialFolderIds={(sameOutfit[0] ?? editing)?.folderIds}
           onSave={save}
           onClose={() => setSaving(false)}
         />

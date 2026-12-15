@@ -41,6 +41,14 @@ export async function setInFolder(outfit: Outfit, folderId: string, inside: bool
   await database.outfits.update(outfit.id, { folderIds })
 }
 
+/** Moves an outfit from one folder to another: out of the first, into the second, at once. */
+export async function moveToFolder(outfit: Outfit, fromId: string, toId: string): Promise<void> {
+  await database.transaction('rw', database.outfits, async () => {
+    const current = (await database.outfits.get(outfit.id))?.folderIds ?? []
+    await database.outfits.update(outfit.id, { folderIds: [...new Set([...current.filter((id) => id !== fromId), toId])] })
+  })
+}
+
 function sameName(left: string, right: string) {
   return left.localeCompare(right, 'es', { sensitivity: 'base' }) === 0
 }
