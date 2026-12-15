@@ -394,6 +394,10 @@ describe('wardrobe flow', () => {
     expect(screen.getByLabelText('Marca')).toHaveValue('Nike')
     expect(screen.getByLabelText('Composición')).toHaveValue('100 % piel')
     expect(readGarmentLabels).toHaveBeenCalledWith([label])
+    // Everything read is there, folded, to see why the size came out.
+    const read = screen.getByText('Texto leído en la etiqueta').closest('details')!
+    expect(read).not.toHaveAttribute('open')
+    expect(within(read).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['M', 'EUR 42'])
     // The label never goes through the garment classifier.
     expect(vi.mocked(analyzeGarmentImage).mock.calls.every(([images]) => !(images as Blob[]).includes(label))).toBe(true)
 

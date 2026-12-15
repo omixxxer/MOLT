@@ -700,6 +700,7 @@ export default function GarmentForm({ garment, stored, startAt, onSave, onCancel
                   reading={readingLabel}
                   read={Boolean(labelReading)}
                   findings={readFromLabel}
+                  lines={labelReading?.lines.filter((line) => line.score >= 0.5).map((line) => line.text)}
                   error={labelError}
                   disabled={saving}
                   onSelect={selectLabelPhotos}

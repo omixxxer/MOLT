@@ -4,6 +4,38 @@ import { europeanEquivalent, findComposition, findSize, neighbours } from './lab
 const line = (text: string, score = 0.95) => ({ text, score })
 
 describe('size from a label', () => {
+  // Lines read by the OCR on real labels.
+  it('reads a letter after its size systems, and the same letter repeated once', () => {
+    const inditex = [line('PULL&BEAR'), line('EUR/M USA/M MEX/38', 0.948), line('MANGA E ANDE TEES SNCE 95', 0.84)]
+    expect(findSize(inditex, 'top')).toMatchObject({ value: 'M', text: 'EUR/M USA/M MEX/38' })
+    expect(findSize([line('EUR M USA M MEX 28')], 'top')?.value).toBe('M')
+    expect(findSize([line('M/M', 1), line('MADE TO ENDURE')], 'top')?.value).toBe('M')
+    expect(findSize([line('M/M/M', 0.92)], 'top')?.value).toBe('M')
+    expect(findSize([line('EUR/40')], 'bottom')?.value).toBe('40')
+  })
+
+  it('keeps two sizes for one garment together', () => {
+    expect(findSize([line('S/M')])?.value).toBe('S/M')
+    expect(findSize([line('M-L')])?.value).toBe('M/L')
+    expect(findSize([line('38/40')], 'bottom')?.value).toBe('38/40')
+    expect(findSize([line('REF 12/14')])).toBeUndefined()
+  })
+
+  it('does not take a model number or months for a letter size', () => {
+    expect(findSize([line('511TM', 0.98), line('W34L3'), line('18M', 0.93)])).toBeUndefined()
+    expect(findSize([line('511TM'), line('W34L32')], 'bottom')?.value).toBe('W34 L32')
+  })
+
+  it("reads one size for all and children's sizes", () => {
+    expect(findSize([line('TALLA ÚNICA')])?.value).toBe('Talla única')
+    expect(findSize([line('ONE SIZE')])?.value).toBe('Talla única')
+    expect(findSize([line('T.U.')])?.value).toBe('Talla única')
+    expect(findSize([line('8 AÑOS')])?.value).toBe('8 años')
+    expect(findSize([line('10Y')])?.value).toBe('10 años')
+    expect(findSize([line('MADE IN 4 A'), line('TUBE')])).toBeUndefined()
+    expect(findSize([line('M'), line('ONE SIZE')])?.value).toBe('M')
+  })
+
   it('reads letter sizes alone or next to a size word', () => {
     expect(findSize([line('M')])?.value).toBe('M')
     expect(findSize([line('Talla: XL')])?.value).toBe('XL')

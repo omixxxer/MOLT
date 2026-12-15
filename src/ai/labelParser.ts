@@ -20,6 +20,15 @@ const FOREIGN = '(US|USA|UK|GB|MEX|MX)'
 // Sizes go in halves; the OCR often reads "41.5" as "41.6", so one decimal is taken and rounded to the half.
 const NUMBER = '(\\d{1,2}(?:[.,]\\d)?)'
 const SYSTEM_WORD = /^(?:US|USA|UK|GB|EU|EUR|FR|IT|DE|MEX|MX|CM|JP|BR|CN)$/
+// Size systems a letter size may follow on Inditex-style labels ("EUR/M USA/M MEX/28"): the letter is the same in all.
+const LETTER_SYSTEMS = '(?:EUR|EU|USA|US|UK|GB|MEX|MX|INT)'
+const LETTER = `(${LETTER_SIZES.join('|')})`
+// Two letter sizes for one garment ("S/M", "M-L"); the same letter repeated ("M/M/M", one per system) is one size.
+const LETTERS = new RegExp(`^${LETTER}(?:\\s?[/-]\\s?${LETTER})*$`)
+// One size for all: "TU", "T.U.", "Talla única", "One size", "Taille unique".
+const ONE_SIZE = /(?:^|[^A-Z0-9])(?:TALLA UNICA|ONE SIZE|TAILLE UNIQUE|TAGLIA UNICA|EINHEITSGROSSE|T\s?\.\s?U\s?\.?|TU|O\s?\/\s?S)(?![A-Z0-9])/
+// Children's sizes in years: "8 años", "10 Y", "12 ans", "6A".
+const YEARS = /(?:^|[^A-Z0-9.,])(\d{1,2})\s?(ANOS|ANO|YEARS|YEAR|YRS|Y|ANS|A|JAHRE|J)(?![A-Z0-9])/
 const NUMBER_ONLY = /^\d{1,2}(?:[.,]\d)?\.?$/
 
 /** A size number read on a label, rounded to the half (41.6 → 41.5). */
@@ -152,11 +161,12 @@ export function neighbours(lines: TextLine[]): TextLine[] {
  * The size on a label. A bare letter only counts when it is the whole line and confidently read (OCR often
  * returns stray single letters); numbers need a size system or a size word next to them (before or after), so
  * references, percentages or prices are not taken for sizes. The European size wins; a US, UK or MEX one is kept
- * as written ("38 US") with its approximate European size. Footwear and bottoms prefer the number, other garments
- * the letter.
+ * as written ("38 US") with its approximate European size. A letter may also follow a size word or a system ("EUR/M"),
+ * and two sizes for one garment are kept together ("S/M", "38/40"); children's sizes in years and "Talla única" come
+ * after them. Footwear and bottoms prefer the number, other garments the letter.
  */
 export function findSize(lines: TextLine[], category?: string): LabelValue | undefined {
-  const found: Array<LabelValue & { kind: 'letter' | 'number' | 'jeans' | 'foreign' }> = []
+  const found: Array<LabelValue & { kind: 'letter' | 'number' | 'jeans' | 'foreign' | 'one' | 'years' }> = []
   for (const line of [...lines, ...neighbours(lines)]) {
     if (line.score < 0.6) continue
     const text = upper(line.text)
@@ -164,12 +174,12 @@ export function findSize(lines: TextLine[], category?: string): LabelValue | und
     if (jeans && inRange(Number(jeans[1]), 24, 46) && inRange(Number(jeans[2]), 26, 38)) {
       found.push({ kind: 'jeans', value: `W${jeans[1]} L${jeans[2]}`, text: line.text, score: line.score, european: String(Number(jeans[1]) + 10) })
     }
-    const number = new RegExp(`(?:^|[^A-Z])(?:${EUROPEAN}|${SIZE_WORDS})\\s?[.:]?\\s?(\\d{2}(?:[.,]\\d)?)(?!\\d|\\s?%)`).exec(text)
+    const number = new RegExp(`(?:^|[^A-Z])(?:${EUROPEAN}|${SIZE_WORDS})\\s?[.:/]?\\s?(\\d{2}(?:[.,]\\d)?)(?!\\d|\\s?%)`).exec(text)
       ?? new RegExp(`(?:^|[^\\d.,])(\\d{2}(?:[.,]\\d)?)\\.?\\s?${EUROPEAN_AFTER}(?![A-Z])`).exec(text)
     if (number && inRange(sizeNumber(number[1]!), 30, 60)) {
       found.push({ kind: 'number', value: decimal(sizeNumber(number[1]!)), text: line.text, score: line.score })
     }
-    const foreign = new RegExp(`(?:^|[^A-Z])${FOREIGN}\\s?[.:]?\\s?${NUMBER}(?![\\d%])`).exec(text)
+    const foreign = new RegExp(`(?:^|[^A-Z])${FOREIGN}\\s?[.:/]?\\s?${NUMBER}(?![\\d%])`).exec(text)
     const after = foreign ? undefined : new RegExp(`(?:^|[^\\d.,])${NUMBER}\\.?\\s?${FOREIGN}(?![A-Z])`).exec(text)
     const system = foreign?.[1] ?? after?.[2]
     const amount = foreign?.[2] ?? after?.[1]
@@ -184,16 +194,32 @@ export function findSize(lines: TextLine[], category?: string): LabelValue | und
         ...(european === undefined ? {} : { european: decimal(european) })
       })
     }
-    // A letter alone may come with marks around it ("-XXL-", "(M)").
+    // A letter alone may come with marks around it ("-XXL-", "(M)"), or be two sizes ("S/M"). After a size word or a
+    // system it must stand apart: "511™" or "18M" (months) are not an M.
     const bare = text.replace(/^[^A-Z0-9]+|[^A-Z0-9]+$/g, '')
-    const named = new RegExp(`(?:^|[^A-Z])${SIZE_WORDS}\\s?[.:]?\\s?(${LETTER_SIZES.join('|')})(?![A-Z0-9])`).exec(text)
-    const letter = named?.[1] ?? (LETTER_SIZES.includes(bare) ? bare : undefined)
-    const needed = named ? 0.6 : bare.length === 1 ? 0.85 : 0.7
+    const named = new RegExp(`(?:^|[^A-Z0-9])(?:${SIZE_WORDS}|${LETTER_SYSTEMS})\\s?[.:/]?\\s?${LETTER}(?:\\s?[/-]\\s?${LETTER})?(?![A-Z0-9])`).exec(text)
+    const letters = named ? [named[1]!, named[2]].filter(Boolean) as string[] : LETTERS.test(bare) ? bare.split(/\s?[/-]\s?/) : []
+    const distinct = [...new Set(letters)]
+    const letter = distinct.length === 1 ? distinct[0] : distinct.length === 2 ? distinct.join('/') : undefined
+    const needed = named || letters.length > 1 ? 0.6 : bare.length === 1 ? 0.85 : 0.7
     if (letter && line.score >= needed) found.push({ kind: 'letter', value: letter, text: line.text, score: line.score })
+    // Two numbers for one garment ("38/40"), within the European range.
+    const pair = /(?:^|[^\d.,])(\d{2})\s?\/\s?(\d{2})(?![\d%])/.exec(text)
+    if (!number && pair && inRange(Number(pair[1]), 30, 60) && Number(pair[2]) - Number(pair[1]) === 2 && (named || /^\d{2}\s?\/\s?\d{2}$/.test(bare) || new RegExp(`(?:${SIZE_WORDS}|${EUROPEAN})\\s?[.:]?\\s?\\d`).test(text))) {
+      found.push({ kind: 'number', value: `${pair[1]}/${pair[2]}`, text: line.text, score: line.score })
+    }
+    if (ONE_SIZE.test(text) && line.score >= 0.7) found.push({ kind: 'one', value: 'Talla única', text: line.text, score: line.score })
+    const years = YEARS.exec(text)
+    // A short unit ("8A", "10Y") only as the whole line, as such letters are everywhere on a label.
+    if (years && inRange(Number(years[1]), 1, 16) && line.score >= 0.7 && (years[2]!.length >= 3 || /^\d{1,2}\s?[AYJ]$/.test(bare))) {
+      found.push({ kind: 'years', value: `${Number(years[1])} años`, text: line.text, score: line.score })
+    }
   }
   const order = category === 'footwear'
     ? ['number', 'foreign']
-    : category === 'bottom' ? ['jeans', 'number', 'letter', 'foreign'] : ['letter', 'number', 'jeans', 'foreign']
+    : category === 'bottom'
+      ? ['jeans', 'number', 'letter', 'years', 'foreign', 'one']
+      : ['letter', 'number', 'jeans', 'years', 'foreign', 'one']
   for (const kind of order) {
     const best = found.filter((entry) => entry.kind === kind).sort((left, right) => right.score - left.score)[0]
     if (best) return { value: best.value, text: best.text, score: best.score, ...(best.european ? { european: best.european } : {}) }
