@@ -1531,7 +1531,8 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .save-outfit-name .icon-button { width: 42px; height: 42px; }
 @media (max-width: 560px) {
   .save-outfit-body { grid-template-columns: minmax(0, 1fr); }
-  .save-outfit-collage { width: min(220px, 70%); justify-self: center; }
+  /* Small enough that the name, the folders and «Guardar» fit under it on a phone. */
+  .save-outfit-collage { width: min(150px, 46%); justify-self: center; }
 }
 .saved-card .outfit-actions { flex-wrap: nowrap; gap: 6px; }
 .saved-card .outfit-actions .button { flex: 1 1 auto; min-width: 0; padding: 0 8px; white-space: nowrap; }
@@ -1726,6 +1727,64 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .saved-wear { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; margin-top: 2px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--ink); color: var(--white); font-size: var(--text-label); font-weight: 650; white-space: nowrap; transition: background-color .18s ease, transform .18s ease; }
 .saved-wear:hover:not(:disabled) { background: #3d3749; transform: translateY(-1px); }
 .saved-wear:disabled { cursor: default; background: var(--soft-surface); color: var(--ink); }
+/* «Mis outfits»: what is shown, in one row that slides sideways (all, the user's folders, then occasion and season,
+   dashed as they fill themselves); the open folder's «⋯» and «Nueva carpeta» stay at its end. Small chips, each with
+   a 44 px touch around it. */
+.saved-filters-bar { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.saved-filters { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; gap: 6px; padding: 6px 18px 6px 2px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent); }
+.saved-filters::-webkit-scrollbar { display: none; }
+.saved-filters .choice-chip { flex: none; min-height: 32px; padding: 0 12px; border: 2px solid rgba(45, 40, 56, .5); border-radius: 16px; font-size: var(--text-label); scroll-snap-align: start; }
+.saved-filters .choice-chip:hover { border-color: var(--ink); background: var(--white); }
+.saved-filters .choice-chip::after { content: ''; position: absolute; inset: -6px 0; }
+.saved-filters .chip-count { margin-left: 5px; padding: 0 5px; font-size: var(--text-caption); }
+.saved-filters .auto-chip { border-width: 1.5px; border-style: dashed; border-color: rgba(45, 40, 56, .5); background: transparent; }
+.saved-filters .choice-chip.selected { border-color: var(--ink); }
+.saved-filters .auto-chip.selected { border-style: solid; background: var(--ink); }
+.saved-filters-sep { flex: none; align-self: center; width: 1.5px; height: 18px; margin: 0 2px; background: rgba(45, 40, 56, .3); }
+.saved-filters .choice-chip[data-drop-over], .folder-add[data-drop-over] { border-color: var(--lavender); box-shadow: 0 0 0 3px rgba(138, 121, 178, .35); }
+.folder-add, .folder-menu-button { position: relative; flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px dashed var(--ink); border-radius: 999px; background: var(--white); color: var(--ink); cursor: pointer; }
+.folder-add::after, .folder-menu-button::after { content: ''; position: absolute; inset: -6px -3px; }
+.folder-menu-button { border-style: solid; border-color: var(--mist); }
+.folder-add:hover, .folder-menu-button:hover { background: var(--mist); }
+.folder-add[aria-expanded=true] { border-style: solid; background: var(--ink); color: var(--white); }
+.folder-menu-panel { width: min(230px, calc(100vw - 32px)); gap: 2px; padding: 6px; }
+.folder-menu-item { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: var(--text-body); text-align: left; cursor: pointer; }
+.folder-menu-item:hover { background: var(--mist); }
+.folder-menu-item.danger { color: var(--error); }
+.folder-rename { display: grid; gap: 8px; padding: 4px; }
+.folder-rename input { min-height: 40px; padding: 0 12px; border: 1px solid var(--ink); border-radius: 8px; font: inherit; }
+.folder-name-form { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.folder-name-form input { flex: 1; min-width: 0; max-width: 24em; min-height: 38px; padding: 0 14px; border: 1px solid var(--ink); border-radius: 19px; font: inherit; }
+.folder-name-form .button { min-height: 38px; }
+/* An outfit's folders: boxes in its dialog (from the back of the card) and when saving it, and a field to make one. */
+.folder-dialog { display: grid; gap: 14px; width: min(420px, 100%); }
+.folder-checklist { display: grid; gap: 6px; }
+.folder-panel-list { display: grid; gap: 2px; max-height: 220px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.folder-panel-list label { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 6px; border-radius: 8px; cursor: pointer; }
+.folder-panel-list label:hover { background: var(--mist); }
+.folder-panel-list input { width: 18px; height: 18px; accent-color: var(--ink); }
+.folder-new { display: flex; align-items: center; gap: 8px; padding-left: 6px; }
+.folder-new input { flex: 1; min-width: 0; min-height: 38px; padding: 0 10px; border: 1px solid var(--mist); border-radius: 8px; background: var(--white); font: inherit; }
+.folder-new .button { min-height: 38px; }
+.save-outfit-folders { display: grid; gap: 6px; min-width: 0; margin: 6px 0 0; padding: 0; border: 0; }
+.save-outfit-folders legend { display: block; padding: 0; margin-bottom: 4px; }
+.field-optional { display: inline; font-weight: 400; opacity: .65; }
+.saved-back-actions .saved-folders[data-inside] { border-color: var(--ink); background: var(--soft-surface); }
+/* Holding an outfit to drag it onto a folder (outfitDrag.tsx): it goes pale, a small collage follows the pointer, and
+   the folders come up as a tray over the navigation. */
+.saved-drag { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.saved-card[data-drag-source] .saved-drag { opacity: .4; }
+/* The outfit that follows the pointer: up to four of its garments, raised above the finger. */
+.card-drag-ghost.lifted { margin-top: -132px; }
+.card-drag-ghost .outfit-drag-art { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; width: 88px; height: 88px; padding: 5px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--white); box-shadow: 0 10px 28px rgba(45, 40, 56, .28); transform: rotate(-4deg); }
+.card-drag-ghost .outfit-drag-art img { width: 100%; height: 100%; padding: 0; object-fit: contain; border: 0; border-radius: 0; box-shadow: none; transform: none; }
+.saved-drag-hint { margin: 16px 0 0; font-size: var(--text-small); text-align: center; opacity: .65; }
+.folder-tray { position: fixed; z-index: 900; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); display: grid; gap: 8px; width: min(560px, calc(100vw - 24px)); margin-inline: auto; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255, 255, 255, .97); box-shadow: 0 12px 32px rgba(45, 40, 56, .22); animation: batch-rise .2s ease both; }
+.folder-tray > p { margin: 0; font-size: var(--text-small); font-weight: 650; opacity: .75; }
+.folder-tray-zones { display: flex; flex-wrap: wrap; gap: 8px; }
+.folder-tray-zone { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1.5px dashed var(--lavender); border-radius: 12px; background: var(--soft-surface); color: var(--ink); font-size: var(--text-label); font-weight: 650; }
+.folder-tray-zone.out { border-color: var(--mist); background: var(--white); }
+.folder-tray-zone[data-drop-over] { border-style: solid; border-color: var(--ink); background: var(--ink); color: var(--white); }
 /* Labels over the collage: who made it and, when some garment has gone, how many. */
 .saved-tags { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 6; display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none; }
 .saved-tags .saved-origin { position: static; }
@@ -1741,7 +1800,7 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
   .saved-card { gap: 8px; }
   .saved-foot { gap: 6px; padding: 0; }
   /* On a phone's two columns, only the icon: the name keeps the room. */
-  .saved-wear { width: 34px; padding: 0; justify-content: center; }
+  .saved-wear { width: 32px; min-height: 32px; padding: 0; justify-content: center; }
   .saved-wear span { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .saved-wear { transition: none; } .saved-wear:hover:not(:disabled) { transform: none; } }
@@ -1758,9 +1817,13 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .batch-web { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; margin: 0; font-size: var(--text-body); text-align: center; }
 /* Last, over each component's own size: on a phone everything that is tapped is at least 44 px. */
 @media (max-width: 720px), (pointer: coarse) {
-  .wordmark, .demo-banner .button, .trip-back, .category-chips button, .choice-chip, .wizard-steps button, .saved-wear { min-height: 44px; }
+  .wordmark, .demo-banner .button, .trip-back, .category-chips button, .choice-chip, .wizard-steps button { min-height: 44px; }
   .category-chips button, .choice-chip, .trip-back { border-radius: 22px; }
-  .close-button, .icon-button, .saved-wear { min-width: 44px; min-height: 44px; }
+  .close-button, .icon-button { min-width: 44px; min-height: 44px; }
+  /* «Mis outfits»: the row's chips and «Me lo pongo» stay small, with the 44 px touch around them. */
+  .saved-filters .choice-chip { min-height: 32px; border-radius: 16px; }
+  .saved-wear { position: relative; }
+  .saved-wear::after { content: ''; position: absolute; inset: -6px; }
   /* Small on the card, but each still takes a 44 px touch: the area around it, which the gap keeps apart. */
   .saved-back-actions { gap: 12px; }
   .saved-back-actions .icon-button { width: 32px; height: 32px; min-width: 0; min-height: 0; }

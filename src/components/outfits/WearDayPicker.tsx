@@ -1,6 +1,7 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 import { dayAfter } from '../../outfits/dayBands'
 import { localDay } from '../../stats/wardrobeStats'
+import { useAnchoredPanel } from './anchoredPanel'
 
 const dayFormat = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long' })
 
@@ -11,7 +12,7 @@ export function dayName(day: string, today = localDay()) {
   return `el ${dayFormat.format(new Date(`${day}T12:00:00`))}`
 }
 
-interface TriggerProps {
+export interface TriggerProps {
   onClick: () => void
   'aria-expanded': boolean
   'aria-controls': string
@@ -34,46 +35,20 @@ interface WearDayPickerProps {
 
 /**
  * «Me lo pongo» asks the day each time: today, tomorrow or another date. A day today or gone is recorded as worn; a
- * coming one is planned, and counts once confirmed on its day. Opens above its button, as it is often at the bottom
- * of the screen (below it without room above); Escape or a touch outside closes it.
+ * coming one is planned, and counts once confirmed on its day. The panel is anchored to its button (useAnchoredPanel).
  */
 export default function WearDayPicker({ trigger, suggested, today, done = [], onChoose, align = 'start' }: WearDayPickerProps) {
   const [open, setOpen] = useState(false)
   const [other, setOther] = useState(suggested)
   const [busy, setBusy] = useState(false)
-  // Above the button, as it is often at the bottom of the screen, below it when there is no room above; and moved
-  // sideways so it stays on screen (a card on the left of a phone's grid).
-  const [place, setPlace] = useState<{ below: boolean; left: number }>()
   const id = useId()
-  const root = useRef<HTMLDivElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
+  const { root, panelProps } = useAnchoredPanel(open, useCallback(() => setOpen(false), []), align)
   const tomorrow = localDay(dayAfter(new Date(`${today}T12:00:00`), 1))
   const quick = [today, tomorrow].sort((a, b) => Number(b === suggested) - Number(a === suggested))
 
   useEffect(() => {
-    if (!open) return
-    setOther(suggested)
-    panel.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
-    const close = (event: Event) => {
-      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !root.current?.contains(event.target as Node)) setOpen(false)
-    }
-    document.addEventListener('keydown', close)
-    document.addEventListener('pointerdown', close)
-    return () => {
-      document.removeEventListener('keydown', close)
-      document.removeEventListener('pointerdown', close)
-    }
+    if (open) setOther(suggested)
   }, [open, suggested])
-
-  useLayoutEffect(() => {
-    if (!open || !root.current || !panel.current) return setPlace(undefined)
-    const box = root.current.getBoundingClientRect()
-    const width = panel.current.offsetWidth
-    const wanted = align === 'end' ? box.right - width : box.left
-    const left = Math.min(Math.max(wanted, 8), window.innerWidth - width - 8)
-    // Room for the panel under the header (and the example's banner) above the button.
-    setPlace({ below: box.top - panel.current.offsetHeight - 8 < 140, left: left - box.left })
-  }, [open, align])
 
   async function choose(day: string) {
     setBusy(true)
@@ -89,7 +64,7 @@ export default function WearDayPicker({ trigger, suggested, today, done = [], on
     <div className="wear-day" ref={root}>
       {trigger({ onClick: () => setOpen(!open), 'aria-expanded': open, 'aria-controls': id, 'aria-haspopup': 'dialog' })}
       {open && (
-        <div className="wear-day-panel" id={id} ref={panel} role="dialog" aria-label="¿Qué día te lo pones?" data-side={place?.below ? 'below' : undefined} style={{ left: place?.left ?? 0, visibility: place ? undefined : 'hidden' }}>
+        <div className="wear-day-panel" id={id} {...panelProps} role="dialog" aria-label="¿Qué día te lo pones?">
           <p className="wear-day-title">¿Qué día?</p>
           <div className="wear-day-options">
             {quick.map((day) => (

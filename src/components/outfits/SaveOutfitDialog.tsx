@@ -3,8 +3,10 @@ import { useBackLayer } from '../../app/backNavigation'
 import { Cancel01Icon, DiceIcon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { outfitName } from '../../outfits/outfitNames'
-import type { Garment } from '../../types/domain'
+import { createFolder } from '../../outfits/outfitFolders'
+import type { Garment, OutfitFolder } from '../../types/domain'
 import OutfitCollage from './OutfitCollage'
+import { FolderChecklist } from './FolderPicker'
 
 interface SaveOutfitDialogProps {
   garments: Garment[]
@@ -12,20 +14,30 @@ interface SaveOutfitDialogProps {
   context: { occasion: string; temperatureCelsius?: number; weatherConditions?: string[] }
   /** The name already shown for this outfit (an idea in the wizard), proposed first. */
   initialName?: string
-  onSave: (name: string) => Promise<void>
+  /** The user's folders, to save it into some at once. */
+  folders?: OutfitFolder[]
+  /** The folders it is already in (when changing a saved one). */
+  initialFolderIds?: string[]
+  onSave: (name: string, folderIds: string[]) => Promise<void>
   onClose: () => void
 }
 
 /**
  * Saving an outfit: the collage it will have in «Mis outfits», and a name to find it again. One is proposed from its
- * colour, plan and season («Cena en negro»), and «Otro nombre» gives another.
+ * colour, plan and season («Cena en negro»), and «Otro nombre» gives another. Under the name, the folders to put it
+ * in, and a field to make one.
  */
-export default function SaveOutfitDialog({ garments, context, initialName, onSave, onClose }: SaveOutfitDialogProps) {
+export default function SaveOutfitDialog({ garments, context, initialName, folders = [], initialFolderIds = [], onSave, onClose }: SaveOutfitDialogProps) {
   useBackLayer(true, onClose)
   const [variant, setVariant] = useState(0)
   const [name, setName] = useState(() => initialName ?? outfitName(garments, context))
   const [saving, setSaving] = useState(false)
+  // Folders made here are shown at once, before the list of the screen behind is loaded again.
+  const [made, setMade] = useState<OutfitFolder[]>([])
+  const [folderIds, setFolderIds] = useState<string[]>(initialFolderIds)
+  const [folderError, setFolderError] = useState('')
   const input = useRef<HTMLInputElement>(null)
+  const allFolders = [...folders, ...made.filter((folder) => !folders.some((entry) => entry.id === folder.id))]
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
@@ -50,11 +62,23 @@ export default function SaveOutfitDialog({ garments, context, initialName, onSav
     input.current?.focus()
   }
 
+  async function makeFolder(folderName: string) {
+    setFolderError('')
+    try {
+      const folder = await createFolder(folderName)
+      setMade((list) => [...list, folder])
+      setFolderIds((ids) => ids.includes(folder.id) ? ids : [...ids, folder.id])
+    } catch {
+      setFolderError('No se pudo crear la carpeta.')
+    }
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault()
     setSaving(true)
     try {
-      await onSave(name.trim())
+      // Only folders that still exist (one could be deleted meanwhile in another tab).
+      await onSave(name.trim(), folderIds.filter((id) => allFolders.some((folder) => folder.id === id)))
     } finally {
       setSaving(false)
     }
@@ -76,6 +100,16 @@ export default function SaveOutfitDialog({ garments, context, initialName, onSav
               <button type="button" className="icon-button" onClick={another} aria-label="Otro nombre" title="Otro nombre"><HugeiconsIcon icon={DiceIcon} size={17} /></button>
             </div>
             <p className="picker-note">Lo tendrás en «Mis outfits» con este collage, para ponértelo otro día o cambiarlo.</p>
+            <fieldset className="save-outfit-folders">
+              <legend className="form-field">Carpetas <span className="field-optional">(opcional)</span></legend>
+              <FolderChecklist
+                folders={allFolders}
+                checked={folderIds}
+                onToggle={(folder, inside) => setFolderIds((ids) => inside ? [...ids, folder.id] : ids.filter((id) => id !== folder.id))}
+                onCreate={makeFolder}
+              />
+              {folderError && <p className="form-error" role="alert">{folderError}</p>}
+            </fieldset>
           </div>
         </div>
         <footer className="save-outfit-actions">
