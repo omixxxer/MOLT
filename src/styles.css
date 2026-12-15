@@ -1758,8 +1758,8 @@ button.outfit-collage-piece:focus-visible { outline: 2px solid var(--lavender); 
 .batch-web { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; margin: 0; font-size: var(--text-body); text-align: center; }
 /* Last, over each component's own size: on a phone everything that is tapped is at least 44 px. */
 @media (max-width: 720px), (pointer: coarse) {
-  .wordmark, .demo-banner .button, .trip-back, .category-chips button, .choice-chip, .wizard-steps button, .saved-wear { min-height: 44px; }
-  .category-chips button, .choice-chip, .trip-back { border-radius: 22px; }
+  .wordmark, .demo-banner .button, .trip-back, .choice-chip, .wizard-steps button, .saved-wear { min-height: 44px; }
+  .choice-chip, .trip-back { border-radius: 22px; }
   .close-button, .icon-button, .saved-wear { min-width: 44px; min-height: 44px; }
   /* Small on the card, but each still takes a 44 px touch: the area around it, which the gap keeps apart. */
   .saved-back-actions { gap: 12px; }
@@ -1990,3 +1990,21 @@ html:has(.selection-bar) { scroll-padding-bottom: calc(150px + env(safe-area-ins
 .label-slot-text summary { cursor: pointer; opacity: .75; }
 .label-slot-text ul { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px; }
 .label-slot-text li { padding: 2px 6px; border-radius: 6px; background: rgb(0 0 0 / .05); font-family: ui-monospace, monospace; word-break: break-word; }
+
+/* Armario: category chips with a clear border; on a phone «＋ Añadir prendas» sits beside the title, and the chips and
+   the search are lower, each still with a 44 px touch around it. */
+.category-chips button { position: relative; border: 2px solid rgba(45, 40, 56, .5); }
+.category-chips button[aria-pressed=true] { border-color: var(--ink); }
+@media (max-width: 720px) {
+  .wardrobe-heading { flex-direction: row; align-items: center; justify-content: space-between; }
+  .wardrobe-heading .page-actions { flex: none; width: auto; }
+  .wardrobe-heading .page-actions .star-button { flex: none; min-height: 38px; padding: 0 14px; font-size: var(--text-label); }
+}
+@media (max-width: 720px), (pointer: coarse) {
+  .category-chips { padding-block: 6px; }
+  .category-chips button { min-height: 32px; padding: 0 12px; border-radius: 16px; }
+  .category-chips button::after { content: ''; position: absolute; inset: -6px 0; }
+  .search-field { min-height: 40px; }
+  .wardrobe-select { position: relative; width: 40px; height: 40px; min-width: 0; min-height: 0; }
+  .wardrobe-select::after { content: ''; position: absolute; inset: -2px; }
+}

@@ -196,7 +196,7 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
           <h1 id="home-title">{empty ? 'Te damos la bienvenida' : greeting(now.getHours())}<span>.</span></h1>
           <p className="page-intro">{empty ? 'Molt crea outfits con tu propia ropa. Empieza por lo que ya tienes en el armario.' : dateFormat.format(now)}</p>
         </div>
-        {/* While someone is starting out; afterwards the tour is in Armario → Datos, and in the example, its banner. */}
+        {/* While someone is starting out; afterwards the tour is in Ajustes → Ayuda, and in the example, its banner. */}
         {!empty && !isDemo() && Boolean(history) && stepsPending && <DemoButton />}
       </div>
 
