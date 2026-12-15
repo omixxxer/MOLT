@@ -1,5 +1,5 @@
 import { blobBytes, createZip, readZip, type ZipEntry } from '../ml/zip'
-import type { Garment, GarmentWithPhotos, Outfit, OutfitFeedback, TrendPack, Trip, UserPreferences } from '../types/domain'
+import type { Garment, GarmentWithPhotos, Outfit, OutfitFeedback, PlannedOutfit, TrendPack, Trip, UserPreferences } from '../types/domain'
 import { upgradeGarmentName, upgradeGarmentToV6 } from './garmentUpgrades'
 import { database } from './database'
 import { codeCounters, codePrefix, nextCode } from './garmentCodes'
@@ -45,6 +45,8 @@ interface BackupManifest {
   garmentCodeCounters: Array<{ prefix: string; last: number }>
   /** Missing in backups made before trips were kept. */
   trips?: Trip[]
+  /** Missing in backups made before outfits could be planned. */
+  plannedOutfits?: PlannedOutfit[]
 }
 
 export interface WardrobeBackup {
@@ -56,6 +58,7 @@ export interface WardrobeBackup {
   trendPacks: TrendPack[]
   garmentCodeCounters: Array<{ prefix: string; last: number }>
   trips?: Trip[]
+  plannedOutfits?: PlannedOutfit[]
 }
 
 export type ImportMode = 'replace' | 'merge'
@@ -114,7 +117,8 @@ export async function createWardrobeBackup(exportedAt = new Date()): Promise<Blo
     outfitFeedback: await database.outfitFeedback.toArray(),
     trendPacks: await database.trendPacks.toArray(),
     garmentCodeCounters: await database.garmentCodeCounters.toArray(),
-    trips: await database.trips.toArray()
+    trips: await database.trips.toArray(),
+    plannedOutfits: await database.plannedOutfits.toArray()
   }
   return createZip([{ name: MANIFEST, data: new TextEncoder().encode(JSON.stringify(manifest, null, 2)) }, ...files])
 }
@@ -164,7 +168,8 @@ export async function readWardrobeBackup(file: Blob): Promise<WardrobeBackup> {
     outfitFeedback: manifest.outfitFeedback ?? [],
     trendPacks: manifest.trendPacks ?? [],
     garmentCodeCounters: manifest.garmentCodeCounters ?? [],
-    trips: manifest.trips ?? []
+    trips: manifest.trips ?? [],
+    plannedOutfits: manifest.plannedOutfits ?? []
   }
 }
 
@@ -175,7 +180,8 @@ const tables = () => [
   database.preferences,
   database.outfitFeedback,
   database.trendPacks,
-  database.trips
+  database.trips,
+  database.plannedOutfits
 ]
 
 /**
@@ -193,12 +199,17 @@ export async function importWardrobeBackup(backup: WardrobeBackup, mode: ImportM
       await database.outfitFeedback.bulkAdd(backup.outfitFeedback)
       await database.trendPacks.bulkAdd(backup.trendPacks)
       await database.trips.bulkAdd(backup.trips ?? [])
+      await database.plannedOutfits.bulkAdd(backup.plannedOutfits ?? [])
       await database.garmentCodeCounters.bulkPut(mergeCounters(backup.garmentCodeCounters, backup.garments.flatMap((garment) => garment.code ?? [])))
       return { ...summary, added: backup.garments.length, outfits: backup.outfits.length }
     }
 
     for (const trip of backup.trips ?? []) {
       if (!await database.trips.get(trip.id)) await database.trips.add(trip)
+    }
+    // One plan per day: a day already planned here keeps its plan.
+    for (const plan of backup.plannedOutfits ?? []) {
+      if (!await database.plannedOutfits.where('day').equals(plan.day).count()) await database.plannedOutfits.add(plan)
     }
     const backupCodes = backup.garments.flatMap((garment) => garment.code ?? [])
     for (const garment of backup.garments) {

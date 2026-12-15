@@ -126,6 +126,20 @@ export interface Outfit {
   wornAt?: string
 }
 
+/**
+ * An outfit planned for a coming day («Me lo pongo» on a future date). It is not a wearing: nothing counts until it is
+ * confirmed on its day, and a plan for a day already gone is forgotten. Its garments are copied, so it outlives the
+ * outfit being deleted.
+ */
+export interface PlannedOutfit {
+  id: string
+  /** Local day, YYYY-MM-DD. */
+  day: string
+  outfitId: string
+  garmentIds: string[]
+  createdAt: string
+}
+
 export interface UserPreferences {
   id: 'current'
   preferredColors: string[]

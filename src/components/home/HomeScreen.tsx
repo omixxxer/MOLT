@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createOutfitRecord, generateOutfitCandidates, outfitKey, scoreOutfit, seasonOfDate, type OutfitContext } from '../../outfits/outfitGenerator'
-import { forgottenGarments, localDay, missingForOutfits, wardrobeGaps, wardrobeStats } from '../../stats/wardrobeStats'
-import { loadWearHistory, logWear } from '../../stats/wearLog'
-import type { Garment } from '../../types/domain'
+import { forgottenGarments, missingForOutfits, wardrobeGaps, wardrobeStats } from '../../stats/wardrobeStats'
+import { loadWearHistory } from '../../stats/wearLog'
+import { loadPlans, removePlan, wearOn } from '../../stats/plans'
+import { useDressDay } from '../../outfits/dayBands'
+import WearDayPicker, { dayName } from '../outfits/WearDayPicker'
+import type { Garment, Outfit, PlannedOutfit } from '../../types/domain'
 import { GarmentThumbnail } from '../GarmentPhoto'
 import { garmentLabel } from '../OutfitBoard'
 import LookCarousel from '../outfits/LookCarousel'
@@ -17,39 +20,12 @@ import Welcome, { type AddWay } from './Welcome'
 import { isDemo } from '../../demo/demoMode'
 import { DemoButton } from '../demo/DemoMode'
 import StarButton from '../StarButton'
-import { readPlannedOutfit, savePlannedOutfit, type PlannedOutfit } from './plannedOutfit'
 
 /** «Primeros pasos» hidden by hand (a convenience of this browser only: without storage it is offered again). */
 const FIRST_STEPS_KEY = 'molt-first-steps-hidden'
 const dateFormat = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long' })
-/**
- * The day Inicio dresses for. In the morning only today, for whoever is about to leave home; from midday, today with
- * «Hoy / Mañana» to look ahead; from 22:00, only tomorrow, as whoever looks at night is getting the next day's
- * clothes ready (not earlier: someone going out to dinner late still dresses for today).
- */
-const MIDDAY_HOUR = 13
 /** Ideas to choose from: a few, so Inicio still decides for you and does not become a second Outfits. */
 const PROPOSALS = 3
-const EVENING_HOUR = 22
-
-/** The time, kept current while the page stays open (a phone wakes it the next morning); to the hour is enough. */
-function useNow() {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const hour = (date: Date) => `${localDay(date)} ${date.getHours()}`
-    const tick = () => setNow((current) => {
-      const next = new Date()
-      return hour(next) === hour(current) ? current : next
-    })
-    const timer = window.setInterval(tick, 60_000)
-    document.addEventListener('visibilitychange', tick)
-    return () => {
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', tick)
-    }
-  }, [])
-  return now
-}
 
 function greeting(hour: number) {
   return hour < 6 ? 'Buenas noches' : hour < 13 ? 'Buenos días' : hour < 21 ? 'Buenas tardes' : 'Buenas noches'
@@ -83,15 +59,16 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
   const [stepsHidden, setStepsHidden] = useState(firstStepsHidden)
   const [error, setError] = useState('')
   const forecast = useDayForecast()
-  const now = useNow()
+  // The day it dresses for, by the hour (see dayBands): today, «Hoy / Mañana» from 13:00, tomorrow from 22:00.
+  const { now, today, choosable, offset, tomorrow, target, targetDay, choose } = useDressDay()
   const empty = !loading && garments.length === 0
-  const [plan, setPlan] = useState<PlannedOutfit | undefined>(() => readPlannedOutfit())
-  // Between midday and the evening, the day chosen with «Hoy / Mañana» (which lasts until the day changes).
-  const [chosen, setChosen] = useState<{ on: string; offset: 0 | 1 }>()
+  const [plans, setPlans] = useState<PlannedOutfit[]>([])
+  const [message, setMessage] = useState('')
 
   const reload = useCallback(async () => {
-    const [outfitData, wearHistory] = await Promise.all([loadOutfitData(), loadWearHistory()])
+    const [outfitData, wearHistory, planned] = await Promise.all([loadOutfitData(), loadWearHistory(), loadPlans()])
     setData(outfitData)
+    setPlans(planned)
     setHistory(wearHistory)
   }, [])
 
@@ -99,13 +76,7 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
     reload().catch(() => setError('No se pudo abrir tu historial.'))
   }, [reload])
 
-  const today = localDay(now)
-  const hour = now.getHours()
-  const choosable = hour >= MIDDAY_HOUR && hour < EVENING_HOUR
-  const offset = hour >= EVENING_HOUR ? 1 : choosable && chosen?.on === today ? chosen.offset : 0
-  const tomorrow = offset === 1
-  const target = useMemo(() => new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12), [now, offset])
-  const targetDay = localDay(target)
+  const plan = plans.find((entry) => entry.day === targetDay)
   const { setOffset: setForecastOffset } = forecast
   useEffect(() => setForecastOffset(offset), [offset, setForecastOffset])
   // Only that day's weather: while tomorrow's arrives, the season.
@@ -115,7 +86,7 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
   const worn = tomorrow ? undefined : wornToday
   // The outfit prepared for this day, while all its garments are still in the wardrobe.
   const planned = useMemo(() => {
-    if (plan?.day !== targetDay) return undefined
+    if (!plan) return undefined
     const found = plan.garmentIds.map((id) => garments.find((garment) => garment.id === id)).filter((garment): garment is Garment => Boolean(garment))
     return found.length === plan.garmentIds.length ? found : undefined
   }, [garments, plan, targetDay])
@@ -145,23 +116,37 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
   const gap = useMemo(() => wardrobeGaps(garments, now)[0], [garments, now])
   const missing = useMemo(() => missingForOutfits(garments), [garments])
 
-  async function wearProposal() {
-    if (!proposal || tomorrow) return
+  /** The outfit being looked at as a stored outfit: the one with these garments, or a new record. */
+  function proposalOutfit(): Outfit | undefined {
+    if (!proposal) return undefined
+    const key = outfitKey(proposal.candidate.garments)
+    return data.outfits.find((outfit) => [...outfit.garmentIds].sort().join('|') === key) ?? createOutfitRecord(proposal.candidate, proposal.context)
+  }
+
+  /** «Me lo pongo» on a day: today or a day gone, recorded; a coming day, planned. */
+  async function wearProposal(day: string) {
+    const outfit = proposalOutfit()
+    if (!outfit) return
     setError('')
+    setMessage('')
     try {
-      const key = outfitKey(proposal.candidate.garments)
-      const known = data.outfits.find((outfit) => [...outfit.garmentIds].sort().join('|') === key)
-      await logWear(known ?? createOutfitRecord(proposal.candidate, proposal.context))
-      if (plan?.day === today) changePlan(undefined)
+      await wearOn(outfit, day, today)
+      if (day > today && day !== targetDay) setMessage(`Planificado para ${dayName(day, today)}. Lo verás en el calendario.`)
+      if (day < today) setMessage(`Apuntado ${dayName(day, today)} en el calendario.`)
       await reload()
     } catch {
       setError('No se pudo guardar el outfit en este dispositivo.')
     }
   }
 
-  function changePlan(next: PlannedOutfit | undefined) {
-    savePlannedOutfit(next)
-    setPlan(next)
+  async function dropPlan() {
+    if (!plan) return
+    try {
+      await removePlan(plan)
+      await reload()
+    } catch {
+      setError('No se pudo quitar lo preparado.')
+    }
   }
 
   function hideFirstSteps() {
@@ -191,10 +176,10 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
     },
     {
       title: 'Apunta lo que llevas hoy',
-      detail: 'Con «Me lo pongo hoy» el outfit pasa al calendario, y Molt aprende de lo que eliges para proponerte mejor.',
+      detail: 'Con «Me lo pongo» el outfit pasa al calendario, y Molt aprende de lo que eliges para proponerte mejor.',
       done: entries.length > 0,
       action: proposal && !tomorrow
-        ? { label: 'Me lo pongo hoy', run: () => void wearProposal() }
+        ? { label: 'Me lo pongo hoy', run: () => void wearProposal(today) }
         : { label: 'Ir a Outfits', run: () => onNavigate('outfits') }
     }
   ]
@@ -216,6 +201,7 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
       </div>
 
       {error && <p className="form-error" role="alert">{error}</p>}
+      {message && <p className="outfit-notice" role="status">{message}</p>}
 
       {empty && <Welcome onAdd={onNavigate} />}
       {firstStepsVisible && <FirstSteps steps={firstSteps} onHide={hideFirstSteps} footer={!firstSteps[1]!.done && <><span>¿Quieres ver antes cómo queda?</span><DemoButton className="studio-link" /></>} />}
@@ -230,7 +216,7 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
               {choosable && (
                 <span className="weather-days" role="group" aria-label="Día">
                   {(['Hoy', 'Mañana'] as const).map((label, index) => (
-                    <button key={label} type="button" aria-pressed={offset === index} onClick={() => setChosen({ on: today, offset: index as 0 | 1 })}>{label}</button>
+                    <button key={label} type="button" aria-pressed={offset === index} onClick={() => choose(index as 0 | 1)}>{label}</button>
                   ))}
                 </span>
               )}
@@ -246,15 +232,20 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
                   <div className="home-today-info">
                     <p className="home-today-name">{shownName}</p>
                     {!worn && proposal?.planned && (
-                      <p className="home-today-why" role="status">{tomorrow ? 'Preparado. Mañana lo tendrás aquí para apuntarlo.' : 'Lo dejaste preparado ayer.'}</p>
+                      <p className="home-today-why" role="status">{tomorrow ? 'Preparado. Mañana lo tendrás aquí para confirmarlo.' : 'Lo dejaste preparado para hoy.'}</p>
                     )}
                     {!worn && proposal && !proposal.planned && proposal.candidate.explanation.length > 0 && (
                       <p className="home-today-why">{proposal.candidate.explanation.slice(0, 2).join(' · ')}</p>
                     )}
                     <div className="outfit-actions home-actions">
-                      {!worn && !tomorrow && <StarButton onClick={() => void wearProposal()}>Me lo pongo hoy</StarButton>}
-                      {tomorrow && proposal && !proposal.planned && (
-                        <StarButton onClick={() => changePlan({ day: targetDay, garmentIds: proposal.candidate.garments.map((garment) => garment.id) })}>Me lo pongo mañana</StarButton>
+                      {/* Asks the day each time; the one it is for by the hour comes first. Prepared for tomorrow, nothing to do yet. */}
+                      {!worn && proposal && !(tomorrow && proposal.planned) && (
+                        <WearDayPicker
+                          suggested={targetDay}
+                          today={today}
+                          onChoose={wearProposal}
+                          trigger={(props) => <StarButton {...props}>Me lo pongo</StarButton>}
+                        />
                       )}
                       <button
                         type="button"
@@ -263,7 +254,7 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
                       >
                         {worn ? 'Crear otro' : 'Ver y ajustar'}
                       </button>
-                      {!worn && proposal?.planned && <button type="button" className="studio-link" onClick={() => changePlan(undefined)}>Quitar lo preparado</button>}
+                      {!worn && proposal?.planned && <button type="button" className="studio-link" onClick={() => void dropPlan()}>Quitar lo preparado</button>}
                     </div>
                   </div>
                 </div>

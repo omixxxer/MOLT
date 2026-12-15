@@ -26,8 +26,11 @@ import {
 import { database } from '../../db/database'
 import type { Garment, GarmentRole, Outfit } from '../../types/domain'
 import { localDay } from '../../stats/wardrobeStats'
+import { wearOn } from '../../stats/plans'
+import type { useDressDay } from '../../outfits/dayBands'
 import { weatherContext } from '../../weather/openMeteo'
-import { useDayForecast } from '../../weather/useDayForecast'
+import type { DayForecast } from '../../weather/useDayForecast'
+import WearDayPicker, { dayName } from './WearDayPicker'
 import LookCarousel from './LookCarousel'
 import { GarmentThumbnail } from '../GarmentPhoto'
 import { garmentLabel } from '../OutfitBoard'
@@ -87,6 +90,9 @@ interface OutfitStudioProps {
   initialOccasion?: OutfitTemplate
   desiredStyle: string
   manualTemperature: string
+  /** The weather and the day being dressed for, shared with the wizard (by the hour, as in Inicio). */
+  forecast: DayForecast
+  dressDay: ReturnType<typeof useDressDay>
   onChanged: () => Promise<void>
   onAvailabilityChange: (garment: Garment) => Promise<void>
   /** To «Mis outfits», from the notice after saving or wearing. */
@@ -101,11 +107,12 @@ interface OutfitStudioProps {
  * Where outfits are made: it opens with today's proposal, each piece can be kept, changed or chosen by hand (the
  * garments that go best first), and whatever is on the board can be worn or saved.
  */
-export default function OutfitStudio({ garments, data, start, initialOccasion, desiredStyle, manualTemperature, onChanged, onAvailabilityChange, onShowSaved, editing, onCreateNew }: OutfitStudioProps) {
+export default function OutfitStudio({ garments, data, start, initialOccasion, desiredStyle, manualTemperature, forecast, dressDay, onChanged, onAvailabilityChange, onShowSaved, editing, onCreateNew }: OutfitStudioProps) {
   const [occasion, setOccasion] = useState<OutfitTemplate>(initialOccasion ?? 'Diario')
   /** The board came chosen (an idea, a saved outfit): the weather arriving later does not replace it. */
   const chosenBoard = useRef(false)
-  const forecast = useDayForecast()
+  // Only that day's weather: while tomorrow's arrives, the season.
+  const weather = forecast.day?.date === dressDay.targetDay ? forecast.day : undefined
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   /** After saving or wearing: what happened, with a way to «Mis outfits». */
@@ -127,18 +134,18 @@ export default function OutfitStudio({ garments, data, start, initialOccasion, d
     return {
       occasion,
       desiredStyle: desiredStyle || undefined,
-      ...(manual === undefined ? weatherContext(forecast.day) : { temperatureCelsius: manual }),
-      season: seasonOfDate(new Date()),
+      ...(manual === undefined ? weatherContext(weather) : { temperatureCelsius: manual }),
+      season: seasonOfDate(dressDay.target),
       includeGarmentIds: locked
     }
-  }, [occasion, desiredStyle, manualTemperature, forecast.day, locked])
+  }, [occasion, desiredStyle, manualTemperature, weather, dressDay.target, locked])
 
   const options = useMemo<OutfitGenerationOptions>(() => ({
     preferences: data.preferences,
     feedback: data.feedback,
     wear: data.wear,
-    seed: localDay()
-  }), [data.preferences, data.feedback, data.wear])
+    seed: dressDay.targetDay
+  }), [data.preferences, data.feedback, data.wear, dressDay.targetDay])
 
   const current = useMemo(() => (board.length ? scoreOutfit(board, context, options) : undefined), [board, context, options])
   /** The combinations kept in «Mis outfits» (saved or made by hand). */
@@ -146,7 +153,7 @@ export default function OutfitStudio({ garments, data, start, initialOccasion, d
   const boardKey = outfitKey(board)
   const sameOutfit = data.outfits.filter((outfit) => [...outfit.garmentIds].sort().join('|') === boardKey)
   const saved = sameOutfit.some((outfit) => outfit.favorite || outfit.kind === 'manual')
-  const wornToday = sameOutfit.some((outfit) => outfit.wornAt && localDay(new Date(outfit.wornAt)) === localDay())
+  const wornToday = sameOutfit.some((outfit) => outfit.wornAt && localDay(new Date(outfit.wornAt)) === dressDay.today)
   const changedFromEditing = Boolean(editing) && [...editing!.garmentIds].sort().join('|') !== boardKey
   const hasBase = board.some((garment) => garment.role === 'Una pieza') || (board.some((garment) => garment.role === 'Top') && board.some((garment) => garment.role === 'Bottom'))
 
@@ -297,7 +304,7 @@ export default function OutfitStudio({ garments, data, start, initialOccasion, d
   }
 
   /** The stored outfit with these garments, updated, so saving and wearing the same one never make two. */
-  async function keep(change: Partial<Outfit>, eventType: 'saved' | 'worn') {
+  async function keep(change: Partial<Outfit>, eventType: 'saved') {
     if (!current) return
     setError('')
     setNotice('')
@@ -315,7 +322,27 @@ export default function OutfitStudio({ garments, data, start, initialOccasion, d
         await database.outfitFeedback.add(createOutfitFeedback(eventType, outfit.garmentIds, outfit.id, at))
       })
       await onChanged()
-      setKept(eventType === 'saved' ? `«${outfit.name || outfit.occasion}» está en Mis outfits.` : 'Apuntado: te lo pones hoy.')
+      setKept(`«${outfit.name || outfit.occasion}» está en Mis outfits.`)
+    } catch {
+      setError('No se pudo guardar el outfit en este dispositivo.')
+    }
+  }
+
+  /**
+   * «Me lo pongo» on a day: the stored outfit with these garments (or a new one), recorded as worn on a day today or
+   * gone, or planned for a coming one.
+   */
+  async function wearOnDay(day: string) {
+    if (!current) return
+    setError('')
+    setNotice('')
+    setKept('')
+    try {
+      const existing = sameOutfit[0]
+      const outfit: Outfit = { ...(existing ?? { ...createOutfitRecord(current, context), ...(edited ? { kind: 'manual' as const } : {}) }), score: current.score }
+      await wearOn(outfit, day, dressDay.today)
+      await onChanged()
+      setKept(day > dressDay.today ? `Planificado para ${dayName(day, dressDay.today)}: está en el calendario.` : day === dressDay.today ? 'Apuntado: te lo pones hoy.' : `Apuntado ${dayName(day, dressDay.today)} en el calendario.`)
     } catch {
       setError('No se pudo guardar el outfit en este dispositivo.')
     }
@@ -416,7 +443,7 @@ export default function OutfitStudio({ garments, data, start, initialOccasion, d
             <button key={item} type="button" className={`choice-chip ${occasion === item ? 'selected' : ''}`} aria-pressed={occasion === item} onClick={() => setOccasion(item)}>{item}</button>
           ))}
         </div>
-        <WeatherBar forecast={forecast} showDays manualTemperature={manualTemperature} />
+        <WeatherBar forecast={forecast} showDays={dressDay.choosable} chosenDay={dressDay} dayLabel={!dressDay.choosable && dressDay.tomorrow ? 'Mañana' : undefined} manualTemperature={manualTemperature} />
       </div>
 
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -523,7 +550,14 @@ export default function OutfitStudio({ garments, data, start, initialOccasion, d
 
           {hasBase && (
             <div className="studio-actions">
-              <button type="button" className="button button-dark" onClick={() => void keep({ wornAt: new Date().toISOString() }, 'worn')} disabled={wornToday}>{wornToday ? 'Puesto hoy' : 'Me lo pongo hoy'}</button>
+              {/* Asks the day each time: the one it is for by the hour comes first. */}
+              <WearDayPicker
+                suggested={dressDay.targetDay}
+                today={dressDay.today}
+                done={wornToday ? [dressDay.today] : []}
+                onChoose={wearOnDay}
+                trigger={(props) => <button type="button" className="button button-dark" {...props}>Me lo pongo</button>}
+              />
               {editing
                 ? <button type="button" className="button button-outline" onClick={() => void saveChanges()} disabled={!changedFromEditing}><HugeiconsIcon icon={changedFromEditing ? FavouriteIcon : Tick02Icon} size={15} />{changedFromEditing ? 'Guardar cambios' : 'Guardado'}</button>
                 : (

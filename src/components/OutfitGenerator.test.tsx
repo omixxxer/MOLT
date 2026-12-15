@@ -78,7 +78,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await database.open()
-  await Promise.all([database.outfits.clear(), database.preferences.clear(), database.outfitFeedback.clear(), database.garmentThumbnails.clear()])
+  await Promise.all([database.outfits.clear(), database.preferences.clear(), database.outfitFeedback.clear(), database.garmentThumbnails.clear(), database.plannedOutfits.clear()])
   localStorage.clear()
   vi.restoreAllMocks()
 })
@@ -166,13 +166,50 @@ describe('OutfitGenerator', () => {
     await user.click(dialog.getByRole('button', { name: 'Guardar en Mis outfits' }))
     expect(await screen.findByRole('button', { name: 'Guardado' })).toBeDisabled()
     expect(screen.getByText(/está en Mis outfits/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Me lo pongo hoy' }))
-    expect(await screen.findByRole('button', { name: 'Puesto hoy' })).toBeDisabled()
+    // «Me lo pongo» asks the day: today is recorded as worn.
+    await user.click(screen.getByRole('button', { name: 'Me lo pongo' }))
+    await user.click(within(screen.getByRole('dialog', { name: '¿Qué día te lo pones?' })).getByRole('button', { name: /^Hoy/ }))
+    expect(await screen.findByText('Apuntado: te lo pones hoy.')).toBeInTheDocument()
 
     const outfits = await database.outfits.toArray()
     expect(outfits).toHaveLength(1)
     expect(outfits[0]).toEqual(expect.objectContaining({ favorite: true, wornAt: expect.any(String) }))
     expect((await database.outfitFeedback.toArray()).map((event) => event.type).sort()).toEqual(['saved', 'worn'])
+
+    // Today is already down; tomorrow is planned, still the same outfit, and does not count as worn.
+    await user.click(screen.getByRole('button', { name: 'Me lo pongo' }))
+    const picker = within(screen.getByRole('dialog', { name: '¿Qué día te lo pones?' }))
+    expect(picker.getByRole('button', { name: /^Hoy/ })).toBeDisabled()
+    await user.click(picker.getByRole('button', { name: /^Mañana/ }))
+    expect(await screen.findByText('Planificado para mañana: está en el calendario.')).toBeInTheDocument()
+    const [plan] = await database.plannedOutfits.toArray()
+    expect(plan).toEqual(expect.objectContaining({ outfitId: outfits[0]!.id }))
+    expect(await database.outfits.count()).toBe(1)
+    expect(await database.outfitFeedback.where('type').equals('worn').count()).toBe(1)
+  })
+
+  it('follows the hour like Inicio: tomorrow from 22:00, and «Hoy / Mañana» from midday', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(2026, 11, 14, 23, 0))
+      const { user, unmount } = setup()
+      await user.click((await screen.findAllByRole('button', { name: 'Crear outfit' }))[0]!)
+      expect(screen.getByText(/Molt te propone outfits para mañana/)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: /Sorpréndeme/ }))
+      expect(await screen.findByText(/Elegidas por Molt para mañana/)).toBeInTheDocument()
+      expect(screen.queryByRole('group', { name: 'Día' })).not.toBeInTheDocument()
+      unmount()
+
+      vi.setSystemTime(new Date(2026, 11, 14, 15, 0))
+      const second = setup()
+      await second.user.click((await screen.findAllByRole('button', { name: 'Crear outfit' }))[0]!)
+      await second.user.click(screen.getByRole('button', { name: /Sorpréndeme/ }))
+      expect(await screen.findByText(/Elegidas por Molt para hoy/)).toBeInTheDocument()
+      await second.user.click(within(screen.getByRole('group', { name: 'Día' })).getByRole('button', { name: 'Mañana' }))
+      expect(await screen.findByText(/Elegidas por Molt para mañana/)).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('does not propose a discarded combination again', async () => {

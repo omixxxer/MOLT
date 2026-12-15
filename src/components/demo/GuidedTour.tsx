@@ -28,7 +28,7 @@ export const TOUR_STEPS: TourStep[] = [
   {
     page: 'home', target: '.home-today',
     title: 'Qué ponerte hoy',
-    text: 'Inicio te propone unas ideas cada día: pasa de una a otra con las flechas o deslizando. Con «Me lo pongo hoy» pasa al calendario, y Molt aprende de lo que eliges.'
+    text: 'Inicio te propone unas ideas cada día: pasa de una a otra con las flechas o deslizando. Con «Me lo pongo» eliges el día: pasa al calendario (o queda planificado, si es otro día), y Molt aprende de lo que eliges.'
   },
   {
     page: 'history', target: '.calendar',

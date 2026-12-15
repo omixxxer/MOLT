@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { DemoButton } from '../demo/DemoMode'
 import type { WearEntry } from '../../stats/wardrobeStats'
 import { loadWearHistory } from '../../stats/wearLog'
-import type { Garment, Outfit } from '../../types/domain'
+import { loadPlans } from '../../stats/plans'
+import type { Garment, Outfit, PlannedOutfit } from '../../types/domain'
 import WardrobeStatsView from './WardrobeStatsView'
 import WearCalendar from './WearCalendar'
 
@@ -17,10 +18,13 @@ interface WearHistoryProps {
 /** The calendar of what was worn and the statistics that come from it. */
 export default function WearHistory({ garments, onAddGarments, onCreateOutfit, onOpenGarment }: WearHistoryProps) {
   const [view, setView] = useState<'calendar' | 'stats'>('calendar')
-  const [history, setHistory] = useState<{ outfits: Outfit[]; entries: WearEntry[] }>()
+  const [history, setHistory] = useState<{ outfits: Outfit[]; entries: WearEntry[]; plans: PlannedOutfit[] }>()
   const [error, setError] = useState('')
 
-  const reload = useCallback(async () => setHistory(await loadWearHistory()), [])
+  const reload = useCallback(async () => {
+    const [wear, plans] = await Promise.all([loadWearHistory(), loadPlans()])
+    setHistory({ ...wear, plans })
+  }, [])
 
   useEffect(() => {
     reload().catch(() => setError('No se pudo abrir tu historial.'))
@@ -47,7 +51,7 @@ export default function WearHistory({ garments, onAddGarments, onCreateOutfit, o
           links={<DemoButton className="studio-link" />}
         />
       ) : history && (view === 'calendar'
-        ? <WearCalendar garments={garments} outfits={history.outfits} entries={history.entries} onChanged={reload} onCreateOutfit={onCreateOutfit} />
+        ? <WearCalendar garments={garments} outfits={history.outfits} entries={history.entries} plans={history.plans} onChanged={reload} onCreateOutfit={onCreateOutfit} />
         : <WardrobeStatsView garments={garments} entries={history.entries} onOpenGarment={onOpenGarment} />)}
     </section>
   )
