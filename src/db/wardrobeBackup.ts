@@ -1,5 +1,5 @@
 import { blobBytes, createZip, readZip, type ZipEntry } from '../ml/zip'
-import type { Garment, GarmentWithPhotos, Outfit, OutfitFeedback, PlannedOutfit, TrendPack, Trip, UserPreferences } from '../types/domain'
+import type { Garment, GarmentWithPhotos, Outfit, OutfitFeedback, OutfitFolder, PlannedOutfit, TrendPack, Trip, UserPreferences } from '../types/domain'
 import { upgradeGarmentName, upgradeGarmentToV6 } from './garmentUpgrades'
 import { database } from './database'
 import { codeCounters, codePrefix, nextCode } from './garmentCodes'
@@ -47,6 +47,8 @@ interface BackupManifest {
   trips?: Trip[]
   /** Missing in backups made before outfits could be planned. */
   plannedOutfits?: PlannedOutfit[]
+  /** Missing in backups made before outfits had folders. */
+  outfitFolders?: OutfitFolder[]
 }
 
 export interface WardrobeBackup {
@@ -59,6 +61,7 @@ export interface WardrobeBackup {
   garmentCodeCounters: Array<{ prefix: string; last: number }>
   trips?: Trip[]
   plannedOutfits?: PlannedOutfit[]
+  outfitFolders?: OutfitFolder[]
 }
 
 export type ImportMode = 'replace' | 'merge'
@@ -118,7 +121,8 @@ export async function createWardrobeBackup(exportedAt = new Date()): Promise<Blo
     trendPacks: await database.trendPacks.toArray(),
     garmentCodeCounters: await database.garmentCodeCounters.toArray(),
     trips: await database.trips.toArray(),
-    plannedOutfits: await database.plannedOutfits.toArray()
+    plannedOutfits: await database.plannedOutfits.toArray(),
+    outfitFolders: await database.outfitFolders.toArray()
   }
   return createZip([{ name: MANIFEST, data: new TextEncoder().encode(JSON.stringify(manifest, null, 2)) }, ...files])
 }
@@ -169,7 +173,8 @@ export async function readWardrobeBackup(file: Blob): Promise<WardrobeBackup> {
     trendPacks: manifest.trendPacks ?? [],
     garmentCodeCounters: manifest.garmentCodeCounters ?? [],
     trips: manifest.trips ?? [],
-    plannedOutfits: manifest.plannedOutfits ?? []
+    plannedOutfits: manifest.plannedOutfits ?? [],
+    outfitFolders: manifest.outfitFolders ?? []
   }
 }
 
@@ -181,7 +186,8 @@ const tables = () => [
   database.outfitFeedback,
   database.trendPacks,
   database.trips,
-  database.plannedOutfits
+  database.plannedOutfits,
+  database.outfitFolders
 ]
 
 /** «Borrar todo el armario»: every table a copy holds is emptied at once (Google Drive is not touched). */
@@ -207,12 +213,16 @@ export async function importWardrobeBackup(backup: WardrobeBackup, mode: ImportM
       await database.trendPacks.bulkAdd(backup.trendPacks)
       await database.trips.bulkAdd(backup.trips ?? [])
       await database.plannedOutfits.bulkAdd(backup.plannedOutfits ?? [])
+      await database.outfitFolders.bulkAdd(backup.outfitFolders ?? [])
       await database.garmentCodeCounters.bulkPut(mergeCounters(backup.garmentCodeCounters, backup.garments.flatMap((garment) => garment.code ?? [])))
       return { ...summary, added: backup.garments.length, outfits: backup.outfits.length }
     }
 
     for (const trip of backup.trips ?? []) {
       if (!await database.trips.get(trip.id)) await database.trips.add(trip)
+    }
+    for (const folder of backup.outfitFolders ?? []) {
+      if (!await database.outfitFolders.get(folder.id)) await database.outfitFolders.add(folder)
     }
     // One plan per day: a day already planned here keeps its plan.
     for (const plan of backup.plannedOutfits ?? []) {
