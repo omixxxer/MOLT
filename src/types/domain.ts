@@ -124,6 +124,15 @@ export interface Outfit {
   favorite: boolean
   rating?: number
   wornAt?: string
+  /** The user's folders it is in («Mis outfits»): one outfit may be in several, or none. */
+  folderIds?: string[]
+}
+
+/** A folder of the user's own in «Mis outfits» («Trabajo», «Bodas»…). Deleting it leaves its outfits. */
+export interface OutfitFolder {
+  id: string
+  name: string
+  createdAt: string
 }
 
 /**
