@@ -43,6 +43,8 @@ export interface OutfitCandidate {
 export interface WearEvent {
   garmentIds: string[]
   at: string
+  /** Not worn: planned for a day near the one being dressed (see wearAround). */
+  planned?: boolean
 }
 
 export interface OutfitGenerationOptions {
@@ -83,6 +85,10 @@ const MAX_PER_ROLE: Record<GarmentRole, number> = { Top: 7, Bottom: 7, 'Una piez
 const MAX_RESULTS = 5
 const DAY = 86_400_000
 const FEEDBACK_HALF_LIFE_DAYS = 60
+/** The same clothes are not proposed again within these days, as long as something else suits about as well. */
+const REPEAT_DAYS = 7
+/** How many points worse something else may be and still be preferred to repeating: not going cold for a change. */
+const REPEAT_COST = 5
 
 // Scoring an outfit compares the same few words (colours, styles, conditions) thousands of times per search: each is
 // normalised once. The texts come from the wardrobe and the weather, so the cache stays small.
@@ -425,6 +431,8 @@ interface History {
   byGarment: Map<string, number>
   /** Days since each garment was last worn. */
   worn: Map<string, number>
+  /** Garments that rest because of a plan for a near day, rather than for being worn. */
+  planned: Set<string>
   /** Combinations worn in the last two weeks. */
   recentlyWorn: Set<string>
 }
@@ -454,13 +462,19 @@ function historyOf(options: OutfitGenerationOptions): History {
     weights.push(weight)
   }
   const worn = new Map<string, number>()
+  const planned = new Set<string>()
   const recentlyWorn = new Set<string>()
   for (const event of options.wear ?? []) {
     const age = Math.max(0, now - Date.parse(event.at)) / DAY
-    for (const id of event.garmentIds) if (!worn.has(id) || age < worn.get(id)!) worn.set(id, age)
+    for (const id of event.garmentIds) {
+      if (worn.has(id) && age >= worn.get(id)!) continue
+      worn.set(id, age)
+      if (event.planned) planned.add(id)
+      else planned.delete(id)
+    }
     if (now - Date.parse(event.at) < 14 * DAY) recentlyWorn.add([...event.garmentIds].sort().join('|'))
   }
-  lastHistory = { feedback: options.feedback, wear: options.wear, now, weights, eventsOf, byGarment, worn, recentlyWorn }
+  lastHistory = { feedback: options.feedback, wear: options.wear, now, weights, eventsOf, byGarment, worn, planned, recentlyWorn }
   return lastHistory
 }
 
@@ -593,9 +607,14 @@ export function scoreOutfit(garments: Garment[], context: OutfitContext, options
     ...climate.warnings,
     levelCoherence(garments) <= 40 ? 'Mezcla prendas de estilos muy distintos' : '',
     mixedMetals ? 'Mezcla joyas doradas y plateadas' : '',
-    justWorn ? `Llevaste ${justWorn.subcategory ? justWorn.subcategory.toLocaleLowerCase('es') : 'esta prenda'} hace poco` : ''
+    justWorn ? repeatWarning(justWorn, historyOf(options).planned.has(justWorn.id)) : ''
   ].filter(Boolean)
   return { garments, score, scores, explanation, warnings }
+}
+
+function repeatWarning(garment: Garment, planned: boolean) {
+  const name = garment.subcategory ? garment.subcategory.toLocaleLowerCase('es') : 'esta prenda'
+  return planned ? `Tienes ${name} en un outfit planificado para un día cercano` : `Llevaste ${name} hace poco`
 }
 
 /** The score in words: three digits would promise more precision than rules like these have. */
@@ -766,7 +785,8 @@ export function generateOutfitCandidates(allGarments: Garment[], context: Outfit
   if (!hasPinnedRole('Top') && !hasPinnedRole('Bottom')) {
     for (const onePiece of onePieces) optional([onePiece])
   }
-  const picked = pickVaried(planFiltered(candidates, context, includedIds), Math.max(1, Math.min(options.limit ?? MAX_RESULTS, MAX_RESULTS)), shown, options.seed)
+  const rested = withoutRepeats(planFiltered(candidates, context, includedIds), allGarments, options)
+  const picked = pickVaried(rested, Math.max(1, Math.min(options.limit ?? MAX_RESULTS, MAX_RESULTS)), shown, options.seed)
   if (pinnedJewels.length) return picked
   return withJewellery(picked, byRole('Joya'), context, options, (key) => Boolean(options.skip?.has(key) || disliked.has(key)))
 }
@@ -786,6 +806,22 @@ function planFiltered(candidates: OutfitCandidate[], context: OutfitContext, pin
     if (styled.length) list = styled
   }
   return list
+}
+
+/**
+ * Without the clothes of the last days (the same ones with another accessory are the same outfit), unless everything
+ * else suits clearly worse: with one jumper in the cold, the jumper again.
+ */
+function withoutRepeats(candidates: OutfitCandidate[], allGarments: Garment[], options: OutfitGenerationOptions) {
+  const now = (options.now ?? new Date()).getTime()
+  const accessories = new Set(allGarments.filter(isAccessory).map((garment) => garment.id))
+  const clothes = (ids: string[]) => ids.filter((id) => !accessories.has(id)).sort().join('|')
+  const recent = new Set((options.wear ?? []).filter((event) => now - Date.parse(event.at) < REPEAT_DAYS * DAY).map((event) => clothes(event.garmentIds)))
+  if (!recent.size) return candidates
+  const isRepeat = (candidate: OutfitCandidate) => recent.has(clothes(candidate.garments.map((garment) => garment.id)))
+  const best = (list: OutfitCandidate[]) => list.reduce((top, candidate) => Math.max(top, candidate.score), -Infinity)
+  const fresh = candidates.filter((candidate) => !isRepeat(candidate))
+  return fresh.length && best(fresh) >= best(candidates.filter(isRepeat)) - REPEAT_COST ? fresh : candidates
 }
 
 /**

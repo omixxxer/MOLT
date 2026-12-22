@@ -223,6 +223,106 @@ describe('HomeScreen', () => {
     expect(within(today).queryByRole('group', { name: 'Ideas de outfit' })).not.toBeInTheDocument()
   })
 
+  /** The garments of every idea on the deck, going through it. */
+  async function deck(user: ReturnType<typeof userEvent.setup>) {
+    const today = within(await screen.findByRole('region', { name: 'Outfit del día' }))
+    const looks: string[] = []
+    for (;;) {
+      looks.push(today.getAllByRole('img').find((image) => image.classList.contains('outfit-collage'))!.getAttribute('aria-label')!.split(', ').sort().join(', '))
+      const next = today.queryByRole('button', { name: 'Idea siguiente' })
+      if (!next || next.hasAttribute('disabled')) return looks
+      await user.click(next)
+      await today.findByText(new RegExp(`^Idea ${looks.length + 1} de`))
+    }
+  }
+
+  const bigWardrobe = () => [...['a', 'b', 'c'].flatMap((id) => [garment(`top-${id}`, 'Top'), garment(`bajo-${id}`, 'Bottom')]), garment('botas', 'Calzado')]
+
+  it('«Otras ideas» brings different ones, still there on coming back, and goes round when all are seen', async () => {
+    const props = { onNavigate: vi.fn(), onOpenGarment: vi.fn(), onAdjust: vi.fn() }
+    const user = userEvent.setup()
+    render(<HomeScreen garments={bigWardrobe()} loading={false} {...props} />)
+    const first = await deck(user)
+    await user.click(screen.getByRole('button', { name: 'Otras ideas' }))
+    expect(screen.getByText('Idea 1 de 3')).toBeInTheDocument()
+    const second = await deck(user)
+    expect(second.filter((look) => first.includes(look))).toEqual([])
+    cleanup()
+
+    render(<HomeScreen garments={bigWardrobe()} loading={false} {...props} />)
+    expect(await deck(user)).toEqual(second)
+    // 3 tops × 3 bottoms: nine combinations, three at a time.
+    await user.click(screen.getByRole('button', { name: 'Otras ideas' }))
+    const third = await deck(user)
+    expect(new Set([...first, ...second, ...third]).size).toBe(9)
+    await user.click(screen.getByRole('button', { name: 'Otras ideas' }))
+    expect(screen.getByText(/Ya has visto todas las ideas/)).toBeInTheDocument()
+    expect((await deck(user)).filter((look) => third.includes(look))).toEqual([])
+  })
+
+  it('says so when there is no other combination, and does not take the same clothes without a jewel for one', async () => {
+    const user = userEvent.setup()
+    render(<HomeScreen garments={[garment('camisa', 'Top'), garment('vaqueros', 'Bottom'), garment('anillo', 'Joya', { category: 'Joyería', colors: ['Dorado'] })]} loading={false} onNavigate={vi.fn()} onOpenGarment={vi.fn()} onAdjust={vi.fn()} />)
+    const only = await deck(user)
+    expect(only).toEqual(['anillo, camisa, vaqueros'])
+    await user.click(screen.getByRole('button', { name: 'Otras ideas' }))
+    expect(screen.getByText('No hay más combinaciones con la ropa que tienes disponible.')).toBeInTheDocument()
+    expect(await deck(user)).toEqual(only)
+  })
+
+  it('passes over ideas of each day on its own, and offers no others for what is worn', async () => {
+    vi.setSystemTime(new Date(2026, 11, 14, 18, 0))
+    const user = userEvent.setup()
+    render(<HomeScreen garments={bigWardrobe()} loading={false} onNavigate={vi.fn()} onOpenGarment={vi.fn()} onAdjust={vi.fn()} />)
+    const today = await deck(user)
+    await user.click(screen.getByRole('button', { name: 'Mañana', pressed: false }))
+    const tomorrow = await deck(user)
+    await user.click(screen.getByRole('button', { name: 'Otras ideas' }))
+    expect((await deck(user)).filter((look) => tomorrow.includes(look))).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Hoy', pressed: false }))
+    expect(await deck(user)).toEqual(today)
+    await wearOn(user, 'Hoy')
+    expect(await screen.findByRole('heading', { name: 'Hoy llevas' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Otras ideas' })).not.toBeInTheDocument()
+  })
+
+  it('does not propose for tomorrow what is planned for today, nor for today what is planned for tomorrow', async () => {
+    vi.setSystemTime(new Date(2026, 11, 14, 18, 0))
+    const user = userEvent.setup()
+    const props = { onNavigate: vi.fn(), onOpenGarment: vi.fn(), onAdjust: vi.fn() }
+    for (const [planned, other, day] of [['Hoy', 'Mañana', '2026-12-14'], ['Mañana', 'Hoy', '2026-12-15']] as const) {
+      const choose = async (label: string) => user.click(within(await screen.findByRole('group', { name: 'Día' })).getByRole('button', { name: label }))
+      render(<HomeScreen garments={bigWardrobe()} loading={false} {...props} />)
+      await choose(other)
+      const [favourite] = await deck(user)
+      cleanup()
+      await database.plannedOutfits.add({ id: day, day, outfitId: 'x', garmentIds: favourite!.split(', '), createdAt: '2026-12-13T10:00:00.000Z' })
+      render(<HomeScreen garments={bigWardrobe()} loading={false} {...props} />)
+      await choose(planned)
+      expect(await deck(user)).toEqual([favourite])
+      await choose(other)
+      const looks = await deck(user)
+      expect(looks).not.toContain(favourite)
+      expect(looks[0]!.split(', ').filter((id) => id !== 'botas' && favourite!.includes(id))).toEqual([])
+      cleanup()
+      await database.plannedOutfits.clear()
+    }
+  })
+
+  it('looks at the history: what was worn yesterday rests today', async () => {
+    const user = userEvent.setup()
+    const props = { onNavigate: vi.fn(), onOpenGarment: vi.fn(), onAdjust: vi.fn() }
+    render(<HomeScreen garments={bigWardrobe()} loading={false} {...props} />)
+    const [favourite] = await deck(user)
+    cleanup()
+    await database.outfitFeedback.add(createOutfitFeedback('worn', favourite!.split(', '), undefined, new Date(2026, 11, 13, 12).toISOString()))
+    render(<HomeScreen garments={bigWardrobe()} loading={false} {...props} />)
+    // Not that outfit again, and none of its clothes in the first idea.
+    const [first, ...rest] = await deck(user)
+    expect([first, ...rest]).not.toContain(favourite)
+    expect(first!.split(', ').filter((id) => id !== 'botas' && favourite!.includes(id))).toEqual([])
+  })
+
   it('in the morning offers only today, for whoever is about to leave home', async () => {
     vi.setSystemTime(new Date(2026, 11, 14, 9, 0))
     home()

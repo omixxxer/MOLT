@@ -26,7 +26,7 @@ import {
 import { database } from '../../db/database'
 import type { Garment, GarmentRole, Outfit } from '../../types/domain'
 import { localDay } from '../../stats/wardrobeStats'
-import { wearOn } from '../../stats/plans'
+import { wearAround, wearOn } from '../../stats/plans'
 import type { useDressDay } from '../../outfits/dayBands'
 import { weatherContext } from '../../weather/openMeteo'
 import type { DayForecast } from '../../weather/useDayForecast'
@@ -143,9 +143,9 @@ export default function OutfitStudio({ garments, data, start, initialOccasion, d
   const options = useMemo<OutfitGenerationOptions>(() => ({
     preferences: data.preferences,
     feedback: data.feedback,
-    wear: data.wear,
+    wear: wearAround(data.wear, data.plans, dressDay.targetDay),
     seed: dressDay.targetDay
-  }), [data.preferences, data.feedback, data.wear, dressDay.targetDay])
+  }), [data.preferences, data.feedback, data.wear, data.plans, dressDay.targetDay])
 
   const current = useMemo(() => (board.length ? scoreOutfit(board, context, options) : undefined), [board, context, options])
   /** The combinations kept in «Mis outfits» (saved or made by hand). */

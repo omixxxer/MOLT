@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Refresh01Icon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 import { createOutfitRecord, generateOutfitCandidates, outfitKey, scoreOutfit, seasonOfDate, type OutfitContext } from '../../outfits/outfitGenerator'
+import { ideaKeys, loadSeenIdeas, saveSeenIdeas, type SeenIdeas } from '../../outfits/seenIdeas'
 import { forgottenGarments, missingForOutfits, wardrobeGaps, wardrobeStats } from '../../stats/wardrobeStats'
 import { loadWearHistory } from '../../stats/wearLog'
-import { loadPlans, removePlan, wearOn } from '../../stats/plans'
+import { removePlan, wearAround, wearOn } from '../../stats/plans'
 import { useDressDay } from '../../outfits/dayBands'
 import WearDayPicker, { dayName } from '../outfits/WearDayPicker'
-import type { Garment, Outfit, PlannedOutfit } from '../../types/domain'
+import type { Garment, Outfit } from '../../types/domain'
 import { GarmentThumbnail } from '../GarmentPhoto'
 import { garmentLabel } from '../OutfitBoard'
 import LookCarousel from '../outfits/LookCarousel'
@@ -62,13 +65,13 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
   // The day it dresses for, by the hour (see dayBands): today, «Hoy / Mañana» from 13:00, tomorrow from 22:00.
   const { now, today, choosable, offset, tomorrow, target, targetDay, choose } = useDressDay()
   const empty = !loading && garments.length === 0
-  const [plans, setPlans] = useState<PlannedOutfit[]>([])
   const [message, setMessage] = useState('')
+  /** The ideas passed over with «Otras ideas», by day: kept, so coming back to Inicio does not bring them again. */
+  const [seen, setSeen] = useState<SeenIdeas>(loadSeenIdeas)
 
   const reload = useCallback(async () => {
-    const [outfitData, wearHistory, planned] = await Promise.all([loadOutfitData(), loadWearHistory(), loadPlans()])
+    const [outfitData, wearHistory] = await Promise.all([loadOutfitData(), loadWearHistory()])
     setData(outfitData)
-    setPlans(planned)
     setHistory(wearHistory)
   }, [])
 
@@ -76,7 +79,7 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
     reload().catch(() => setError('No se pudo abrir tu historial.'))
   }, [reload])
 
-  const plan = plans.find((entry) => entry.day === targetDay)
+  const plan = data.plans.find((entry) => entry.day === targetDay)
   const { setOffset: setForecastOffset } = forecast
   useEffect(() => setForecastOffset(offset), [offset, setForecastOffset])
   // Only that day's weather: while tomorrow's arrives, the season.
@@ -92,13 +95,17 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
   }, [garments, plan, targetDay])
   // The prepared outfit alone; if none, a few ideas, the first for today the same Outfits opens with (as long as the
   // plan there has not changed) and the others as different from it as the wardrobe allows.
+  const context = useMemo<OutfitContext>(() => ({ occasion: 'Diario', season: seasonOfDate(target), ...weatherContext(weather) }), [target, weather])
+  const options = useMemo(() => ({ preferences: data.preferences, feedback: data.feedback, wear: wearAround(data.wear, data.plans, targetDay), seed: targetDay }), [data, targetDay])
   const proposals = useMemo(() => {
     if (!history || worn || !garments.length) return []
-    const context: OutfitContext = { occasion: 'Diario', season: seasonOfDate(target), ...weatherContext(weather) }
-    const options = { preferences: data.preferences, feedback: data.feedback, wear: data.wear, seed: targetDay }
     if (planned) return [{ candidate: scoreOutfit(planned, context, options), context, planned: true }]
-    return generateOutfitCandidates(garments, context, { ...options, limit: PROPOSALS }).map((candidate) => ({ candidate, context, planned: false }))
-  }, [data, garments, history, planned, target, targetDay, weather, worn])
+    const ideas = (skip?: Set<string>) => generateOutfitCandidates(garments, context, { ...options, skip, limit: PROPOSALS })
+    const passed = seen[targetDay]
+    // With all of them passed over (a garment gone to the wash since), the first ones again rather than none.
+    const fresh = passed ? ideas(new Set(passed)) : []
+    return (fresh.length ? fresh : ideas()).map((candidate) => ({ candidate, context, planned: false }))
+  }, [context, garments, history, options, planned, seen, targetDay, worn])
   // The idea being looked at, for that day; back to the first when the day changes.
   const [looking, setLooking] = useState<{ day: string; index: number }>()
   const shown = looking?.day === targetDay && looking.index < proposals.length ? looking.index : 0
@@ -137,6 +144,27 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
     } catch {
       setError('No se pudo guardar el outfit en este dispositivo.')
     }
+  }
+
+  /** «Otras ideas»: others than the ones passed over that day; once all have been seen, round again. */
+  function otherIdeas() {
+    const current = proposals.flatMap(({ candidate }) => ideaKeys(candidate.garments))
+    const more = (skip: string[]) => generateOutfitCandidates(garments, context, { ...options, skip: new Set(skip), limit: 1 }).length > 0
+    const passed = [...new Set([...(seen[targetDay] ?? []), ...current])]
+    setMessage('')
+    let next = passed
+    if (!more(passed)) {
+      if (!more(current)) {
+        setMessage('No hay más combinaciones con la ropa que tienes disponible.')
+        return
+      }
+      next = current
+      setMessage('Ya has visto todas las ideas: vuelven a salir desde el principio.')
+    }
+    const all = { ...seen, [targetDay]: next }
+    setSeen(all)
+    saveSeenIdeas(all, today)
+    setLooking(undefined)
   }
 
   async function dropPlan() {
@@ -213,6 +241,11 @@ export default function HomeScreen({ garments, loading, onNavigate, onOpenGarmen
             {/* Only today in the morning, only tomorrow from 22:00, and both to choose from in between. */}
             <div className="home-today-head">
               <h2>{worn ? 'Hoy llevas' : tomorrow ? 'Para mañana' : 'Para hoy'}</h2>
+              {!worn && proposal && !proposal.planned && (
+                <button type="button" className="home-more-ideas" onClick={otherIdeas}>
+                  <HugeiconsIcon icon={Refresh01Icon} size={14} aria-hidden="true" />Otras ideas
+                </button>
+              )}
               {choosable && (
                 <span className="weather-days" role="group" aria-label="Día">
                   {(['Hoy', 'Mañana'] as const).map((label, index) => (
