@@ -20,6 +20,7 @@ import { useDayForecast } from '../../weather/useDayForecast'
 import { GarmentThumbnail } from '../GarmentPhoto'
 import { garmentLabel } from '../OutfitBoard'
 import type { OutfitData } from './outfitData'
+import { wearAround } from '../../stats/plans'
 import OutfitCollage from './OutfitCollage'
 import OutfitStudio, { type StudioStart } from './OutfitStudio'
 import { useDressDay } from '../../outfits/dayBands'
@@ -133,7 +134,7 @@ export default function OutfitWizard({ garments, data, manualTemperature, startG
     }
   }, [planned, begin, manualTemperature, weather, dressDay.target, startGarment])
 
-  const options = useMemo<OutfitGenerationOptions>(() => ({ preferences: data.preferences, feedback: data.feedback, wear: data.wear, seed: dressDay.targetDay }), [data.preferences, data.feedback, data.wear, dressDay.targetDay])
+  const options = useMemo<OutfitGenerationOptions>(() => ({ preferences: data.preferences, feedback: data.feedback, wear: wearAround(data.wear, data.plans, dressDay.targetDay), seed: dressDay.targetDay }), [data.preferences, data.feedback, data.wear, data.plans, dressDay.targetDay])
   // The outfits already in «Mis outfits» are not proposed as new ideas, unless nothing else can be made.
   const savedKeys = useMemo(() => new Set(data.outfits.filter((outfit) => outfit.favorite || outfit.kind === 'manual').map((outfit) => [...outfit.garmentIds].sort().join('|'))), [data.outfits])
   const ideas = useMemo(() => {

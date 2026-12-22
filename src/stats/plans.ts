@@ -1,5 +1,6 @@
 import { database } from '../db/database'
 import { isDemo } from '../demo/demoMode'
+import type { WearEvent } from '../outfits/outfitGenerator'
 import type { Outfit, PlannedOutfit } from '../types/domain'
 import { localDay } from './wardrobeStats'
 import { logWear } from './wearLog'
@@ -51,6 +52,24 @@ export async function loadPlans(today = localDay()): Promise<PlannedOutfit[]> {
   await moveLegacyPlan()
   await database.plannedOutfits.where('day').below(today).delete()
   return database.plannedOutfits.orderBy('day').toArray()
+}
+
+/** Plans this many days away from the one being dressed count; further away, its clothes are free. */
+const NEAR_DAYS = 7
+const DAY = 86_400_000
+
+/**
+ * What has been worn, and what is planned for the days around `day` as if it had been: today's outfit still to be
+ * confirmed is not proposed for tomorrow, nor tomorrow's for today. Each plan counts as worn as many days ago as there
+ * are between the two. The plan of that same day is what it is dressing for, not a repeat.
+ */
+export function wearAround(wear: WearEvent[], plans: PlannedOutfit[], day: string, now = new Date()): WearEvent[] {
+  const at = (value: string) => Date.parse(`${value}T12:00:00`)
+  const near = plans.flatMap((plan) => {
+    const days = Math.round(Math.abs(at(plan.day) - at(day)) / DAY)
+    return days > 0 && days <= NEAR_DAYS ? [{ garmentIds: plan.garmentIds, at: new Date(now.getTime() - days * DAY).toISOString(), planned: true }] : []
+  })
+  return near.length ? [...wear, ...near] : wear
 }
 
 /** Plans an outfit for a day: the one plan of that day, replacing another. The outfit is kept so the plan points to it. */

@@ -668,6 +668,10 @@ button.choice-chip { font-family: inherit; }
 .home-today .outfit-garments { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
 .home-today h2 { margin: 0; }
 .home-today-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.home-today-head h2 { margin-right: auto; }
+.home-more-ideas { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 11px; border: 0; border-radius: 7px; background: var(--white); color: var(--ink); font-size: var(--text-label); font-weight: 600; cursor: pointer; }
+.home-more-ideas:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (max-width: 720px), (pointer: coarse) { .home-more-ideas { min-height: 44px; } }
 .home-today-head .weather-days { background: var(--white); }
 .home-today-head .weather-days button[aria-pressed=true] { background: var(--soft-surface); box-shadow: none; }
 /* On a phone the outfit takes the width, with its name and buttons under it; side by side from 560 px. */

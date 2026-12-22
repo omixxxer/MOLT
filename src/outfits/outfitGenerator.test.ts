@@ -27,6 +27,25 @@ const event = (type: OutfitFeedback['type'], garmentIds: string[], days = 1): Ou
 const basicWardrobe = () => [garment('top', 'Top'), garment('bottom', 'Bottom'), garment('coat', 'Capa'), garment('shoe', 'Calzado')]
 const diario = { occasion: 'Diario' }
 
+describe('not repeating the last days', () => {
+  const pairs = [garment('a', 'Top'), garment('b', 'Top'), garment('x', 'Bottom'), garment('y', 'Bottom'), garment('reloj', 'Accesorio')]
+  const looks = (wear: Array<{ garmentIds: string[]; at: string }>, wardrobe = pairs, context: Parameters<typeof generateOutfitCandidates>[1] = diario, skip?: Set<string>) =>
+    generateOutfitCandidates(wardrobe, context, { wear, now, skip }).map((look) => look.garments.map((item) => item.id).filter((id) => id !== 'reloj').sort().join('|'))
+
+  it('leaves out what was worn this week, also with another accessory, and brings it back afterwards', () => {
+    expect(looks([])).toContain('a|x')
+    expect(looks([{ garmentIds: ['a', 'x'], at: daysAgo(6) }])).not.toContain('a|x')
+    expect(looks([{ garmentIds: ['a', 'x', 'reloj'], at: daysAgo(1) }])).not.toContain('a|x')
+    expect(looks([{ garmentIds: ['a', 'x'], at: daysAgo(30) }])).toContain('a|x')
+  })
+
+  it('repeats when there is nothing else, or everything else would be cold', () => {
+    expect(looks([{ garmentIds: ['a', 'x'], at: daysAgo(1) }], [garment('a', 'Top'), garment('x', 'Bottom')])).toEqual(['a|x'])
+    const winter = [garment('jersey', 'Top', { subcategory: 'Jersey' }), garment('tirantes', 'Top', { subcategory: 'Camiseta de tirantes', seasons: ['Invierno'] }), garment('x', 'Bottom')]
+    expect(looks([{ garmentIds: ['jersey', 'x'], at: daysAgo(1) }], winter, { occasion: 'Diario', temperatureCelsius: 6 })[0]).toContain('jersey')
+  })
+})
+
 describe('searching the wardrobe', () => {
   it('builds outfits only from available garments, with what is pinned and without what is excluded', () => {
     const wardrobe = [...basicWardrobe(), garment('laundry-top', 'Top', { availability: 'laundry' })]
